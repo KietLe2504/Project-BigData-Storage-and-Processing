@@ -21,8 +21,6 @@ import os
 from datetime import datetime, timezone
 from typing import Any
 
-from pymongo.errors import DuplicateKeyError
-
 from pyspark.sql import DataFrame, SparkSession, functions as F
 from pyspark.sql.types import (
     DoubleType,
@@ -33,7 +31,8 @@ from pyspark.sql.types import (
 )
 
 from m5.mongo import connect
-from m5.stream_writer import normalize
+from m5.stream_writer import write_full_aggregate
+from m5.stream_distribution import departure_distribution
 
 
 EVENT_SCHEMA = StructType(
@@ -63,8 +62,7 @@ CHECKPOINT = os.getenv(
     "hdfs://aero-namenode:9000/aero/checkpoints/m4/flight-status-v1",
 )
 
-# The values identify the grouping level for logging and validation. The M5
-# document does not need a separate scope field: its dimensions keys encode it.
+# The grouping level is derived from the dimensions and stored as scope by M5.
 GROUPING_REQUIREMENTS: dict[str, tuple[str, ...]] = {
     "all": (),
     "carrier": ("carrier",),
@@ -88,79 +86,9 @@ def utc_iso(value) -> str:
     )
 
 
-FLAT_PAYLOAD_FIELDS = (
-    "pipeline_id",
-    "source",
-    "date",
-    "window_start",
-    "window_end",
-    "carrier",
-    "origin",
-    "dest",
-    "flights",
-    "cancelled",
-    "diverted",
-    "on_time",
-    "delayed15",
-    "delayed60",
-    "sum_dep_delay",
-)
-
-
-def same_aggregate(previous: dict[str, Any], candidate: dict[str, Any]) -> bool:
-    """Compare flat logical fields, excluding revision and MongoDB _id."""
-    return all(
-        previous.get(field) == candidate.get(field)
-        for field in FLAT_PAYLOAD_FIELDS
-    )
-
-
 def write_full_window_with_revision(db, record: dict[str, Any]) -> str:
-    """Persist a flat full-window record with a durable, replay-safe revision.
-
-    ``record["_identity"]`` is the legacy M5 logical identity payload. Passing it
-    through normalize() preserves the existing _id semantics (pipeline, source,
-    full event-time window and actual dimension keys), while the stored document
-    itself uses the flat v3 schema.
-    """
-    collection = db.stream_window_kpi
-    identity = normalize({**record["_identity"], "revision": 0})
-    logical_id = identity["_id"]
-    flat_payload = record["document"]
-
-    # Optimistic compare-and-replace avoids silently overwriting a concurrent
-    # revision. A duplicate insert means another writer won the first-write race;
-    # re-read and retry using its revision.
-    for _ in range(10):
-        previous = collection.find_one({"_id": logical_id})
-        if previous is not None and same_aggregate(previous, flat_payload):
-            return "unchanged"
-
-        next_revision = 1 if previous is None else int(previous.get("revision", 0)) + 1
-        document = {
-            "_id": logical_id,
-            **flat_payload,
-            "revision": next_revision,
-        }
-
-        if previous is None:
-            try:
-                collection.insert_one(document)
-                return "inserted"
-            except DuplicateKeyError:
-                continue
-
-        result = collection.replace_one(
-            {"_id": logical_id, "revision": previous.get("revision")},
-            document,
-            upsert=False,
-        )
-        if result.matched_count == 1:
-            return "updated"
-
-    raise RuntimeError(
-        f"Could not persist M4 window after concurrent revision retries: {logical_id}"
-    )
+    """Shared M5 sink; keep logical IDs and existing Spark state/checkpoints."""
+    return write_full_aggregate(db, record["_identity"], distribution=record.get("departure_distribution"))
 
 
 def _utc_window_parts(value) -> tuple[str, str]:
@@ -216,6 +144,7 @@ def make_record(row) -> dict[str, Any] | None:
 
     metrics = {
         "flights": int(len(latest)),
+        "dep_n": len(departure_delays),
         "cancelled": int(cancelled),
         "diverted": int(diverted),
         # Thresholds are cumulative: a 60+ minute delay contributes to both
@@ -280,7 +209,8 @@ def make_record(row) -> dict[str, Any] | None:
         "ingested_at": datetime.now(timezone.utc),
     }
 
-    return {"_identity": identity, "document": document}
+    return {"_identity": identity, "document": document,
+            "departure_distribution": departure_distribution(departure_delays)}
 
 
 def write_batch(batch_df: DataFrame, batch_id: int) -> None:
@@ -486,7 +416,35 @@ def main() -> None:
         f"checkpoint={CHECKPOINT}",
         f"grouping_sets={len(GROUPING_REQUIREMENTS)}",
     )
-    query.awaitTermination()
+    health_file = os.getenv("M4_HEALTH_FILE")
+    if not health_file:
+        query.awaitTermination()
+    else:
+        # A fresh query heartbeat lets the resident producer wait for a live consumer.
+        from pathlib import Path
+        from producer_runtime import save_json
+        health_fs = spark._jvm.org.apache.hadoop.fs.FileSystem.get(
+            spark._jvm.java.net.URI(CHECKPOINT), spark._jsc.hadoopConfiguration())
+        initial_offsets = spark._jvm.org.apache.hadoop.fs.Path(CHECKPOINT.rstrip('/') + '/sources/0/0')
+        try:
+            while query.isActive:
+                save_json(Path(health_file), {
+                    "updated_at": datetime.now(timezone.utc).isoformat(),
+                    "pipeline_id": PIPELINE_ID,
+                    "active": True,
+                    "ready": query.lastProgress is not None or health_fs.exists(initial_offsets),
+                    "query_id": str(query.id),
+                    "run_id": str(query.runId),
+                })
+                query.awaitTermination(10)
+            failure = query.exception()
+            if failure:
+                raise RuntimeError("M4 streaming query terminated with an error")
+        finally:
+            save_json(Path(health_file), {
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+                "pipeline_id": PIPELINE_ID, "active": False,
+            })
 
 
 if __name__ == "__main__":

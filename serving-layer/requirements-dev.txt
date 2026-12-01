@@ -1,3 +1,8 @@
 -r requirements.txt
 pytest==8.4.2
 PyYAML==6.0.3
+
+# Read-only React/FastAPI serving tests
+fastapi==0.121.3
+pydantic==2.14.4
+httpx==0.28.1

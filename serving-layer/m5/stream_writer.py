@@ -1,98 +1,86 @@
-"""Proposed M4 sink for FULL window aggregates, not deltas. See contract."""
+"""Canonical full-window sink with durable revisions and replay guards."""
 import argparse
-from datetime import datetime, timezone
-import hashlib
-import math
-
 from pymongo.errors import DuplicateKeyError
-
-from m5.contracts import canonical, strict_json
+from m5.contracts import strict_json
 from m5.mongo import connect
+from m5.stream_data import normalize_record, same_business, timestamp
+from m5.stream_distribution import validate_distribution
+
+normalize = normalize_record
 
 
-def timestamp(value):
-    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    if parsed.tzinfo is None:
-        raise ValueError("Window timestamps must contain a timezone")
-    return parsed.astimezone(timezone.utc)
+def ensure_indexes(collection):
+    collection.create_index([('source', 1), ('pipeline_id', 1), ('date', -1),
+                             ('window_start_utc', -1)], name='stream_recent_v2')
+    collection.create_index([('source', 1), ('pipeline_id', 1), ('scope', 1),
+                             ('window_start_utc', -1)], name='stream_scope_v2')
 
 
-def normalize(record):
-    if set(record) != {"pipeline_id", "source", "window_start", "window_end", "revision", "dimensions", "metrics"}:
-        raise ValueError("Streaming record fields do not match M4_TO_M5.md")
-    if record["source"] not in ("aviationstack", "simulated"):
-        raise ValueError("source must be aviationstack or simulated")
-    if not isinstance(record["pipeline_id"], str) or not record["pipeline_id"].strip():
-        raise ValueError("pipeline_id is required")
-    if type(record["revision"]) is not int or record["revision"] < 0:
-        raise ValueError("revision must be a nonnegative, durable, monotonic integer")
-    dimensions = record["dimensions"]
-    if not isinstance(dimensions, dict) or set(dimensions) - {"carrier", "origin", "dest"}:
-        raise ValueError("Unknown dimensions")
-    if any(not isinstance(v, str) or not v.strip() for v in dimensions.values()):
-        raise ValueError("Dimension values must be nonempty strings")
-    metrics = record["metrics"]
-    if not isinstance(metrics, dict) or not metrics or "flights" not in metrics:
-        raise ValueError("Full metrics including flights are required")
-    allowed = {"flights", "cancelled", "diverted", "arr_n", "on_time", "delayed15", "delayed60", "sum_arr_delay"}
-    if set(metrics) - allowed:
-        raise ValueError("Unsupported streaming metric")
-    for key, value in metrics.items():
-        if key == "sum_arr_delay":
-            valid = type(value) in (int, float) and math.isfinite(value)
-        else:
-            valid = type(value) is int and 0 <= value < 2**63
-        if not valid:
-            raise ValueError(f"Invalid streaming metric: {key}")
-    start, end = timestamp(record["window_start"]), timestamp(record["window_end"])
-    if start >= end:
-        raise ValueError("window_start must precede window_end")
-    identity = [record["source"], record["pipeline_id"], start.isoformat(), end.isoformat(), dimensions]
-    document = {**record, "_id": hashlib.sha256(canonical(identity).encode()).hexdigest(),
-                "window_start": start, "window_end": end,
-                "dimensions_key": canonical(dimensions),
-                "payload_sha256": hashlib.sha256(canonical({**record,
-                    "window_start": start.isoformat(), "window_end": end.isoformat()}).encode()).hexdigest(),
-                "ingested_at": datetime.now(timezone.utc)}
-    return document
-
-
-def write_window(db, record):
-    document = normalize(record)
+def _write(db, record, auto_revision, distribution=None):
+    candidate = normalize(record)
+    if distribution is not None:
+        validate_distribution(distribution, record['metrics'])
     collection = db.stream_window_kpi
-    collection.create_index([("source", 1), ("pipeline_id", 1), ("window_end", -1)], name="recent_windows")
+    ensure_indexes(collection)
     for _ in range(10):
-        previous = collection.find_one({"_id": document["_id"]})
+        previous = collection.find_one({'_id': candidate['_id']})
+        same = (previous is not None and same_business(previous, candidate) and
+                (distribution is None or previous.get('departure_distribution') == distribution))
+        if auto_revision:
+            if same:
+                return 'unchanged'
+            revision = 1 if previous is None else int(previous.get('revision', 0)) + 1
+            document = normalize({**record, 'revision': revision})
+        else:
+            document = candidate
+            if previous is not None:
+                old_revision = int(previous.get('revision', 0))
+                if old_revision > document['revision']:
+                    return 'stale_ignored'
+                if old_revision == document['revision']:
+                    if not same:
+                        raise ValueError('Same window/revision has conflicting payload')
+                    return 'replay_ignored'
+        if distribution is not None:
+            document['departure_distribution'] = distribution
+            document['distribution_provenance'] = 'm4_window_state'
         if previous is None:
             try:
                 collection.insert_one(document)
-                return "inserted"
+                return 'inserted'
             except DuplicateKeyError:
                 continue
-        if previous["revision"] > document["revision"]:
-            return "stale_ignored"
-        if previous["revision"] == document["revision"]:
-            if previous["payload_sha256"] != document["payload_sha256"]:
-                raise ValueError("Same window/revision has conflicting payload")
-            return "replay_ignored"
-        result = collection.replace_one({"_id": document["_id"], "revision": previous["revision"]}, document)
+        result = collection.replace_one({'_id': document['_id'], 'revision': previous.get('revision')}, document)
         if result.matched_count:
-            return "updated"
-    raise RuntimeError("Concurrent updates did not settle; retry the same full aggregate")
+            return 'updated'
+    raise RuntimeError('Concurrent updates did not settle; retry the same full aggregate')
+
+
+def write_window(db, record):
+    """Explicit durable revision supplied by upstream/CLI."""
+    return _write(db, record, auto_revision=False)
+
+
+def write_full_aggregate(db, record, distribution=None):
+    """Assign durable revisions for one active M4 query per pipeline/checkpoint.
+
+    CAS prevents lost writes, but does not order unrelated Spark jobs.
+    """
+    return _write(db, {**record, 'revision': 0}, auto_revision=True, distribution=distribution)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Load FULL M4 window aggregates conforming to the proposed contract")
-    parser.add_argument("--input", required=True)
+    parser = argparse.ArgumentParser(description='Load full M4 windows with explicit revisions')
+    parser.add_argument('--input', required=True)
     args = parser.parse_args()
     client, db = connect()
     try:
-        with open(args.input, encoding="utf-8") as handle:
+        with open(args.input, encoding='utf-8') as handle:
             for line in handle:
                 print(write_window(db, strict_json(line)))
     finally:
         client.close()
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()

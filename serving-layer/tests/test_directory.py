@@ -27,7 +27,7 @@ def test_airport_directory_includes_destination_only_and_unknown_codes():
     assert data.loc["LAX", "avg_arr_delay_net"] == pytest.approx(1300/110)
     assert data.loc["JFK", "destinations"] == 1  # same endpoint across years
     assert data.loc["UNKNOWN", "arrivals"] == 5 and data.loc["UNKNOWN", "departures"] == 0
-    assert data.loc["UNKNOWN", "name"] == "Chưa có tên trong danh mục"
+    assert data.loc["UNKNOWN", "name"] == "Name unavailable in directory"
     assert data.departures.sum() == data.arrivals.sum() == route_rows().flights.sum()
 
 
@@ -43,7 +43,7 @@ def test_carrier_profiles_preserve_unknowns_weight_rates_and_observed_months():
     assert result.loc["AA", "first_month"] == "2022-01"
     assert result.loc["AA", "last_month"] == "2023-03"
     assert result.loc["AA", "name"] == "American Airlines Inc."
-    assert result.loc["ZZ", "name"] == "Chưa có tên trong danh mục"
+    assert result.loc["ZZ", "name"] == "Name unavailable in directory"
     assert pd.isna(result.loc["ZZ", "delay15_rate"])
 
 

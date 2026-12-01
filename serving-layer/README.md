@@ -1,5 +1,19 @@
 # AERO M5 — MongoDB & Dashboard
 
+**Command Center v2:** [Bố cục theo PDF, 82 chart ID, contract và cách rebuild](doc_guide/COMMAND_CENTER_V2.md). Historical/Streaming có sidebar riêng, KPI 7 thẻ Historical / 6 thẻ Streaming, map/treemap hero, insight rail và biểu đồ chuyên sâu; không thay đổi chu kỳ gọi AviationStack.
+
+**Dashboard React + FastAPI:** [Hướng dẫn chạy và chuyển đổi](doc_guide/HUONG_DAN_CHAY_REACT_FASTAPI.md). Web production ở cổng 3000, API 8000; Streamlit 8501 được giữ để đối chiếu. Dùng chung MongoDB/snapshot, không gọi lại AviationStack để hiển thị UI.
+
+**API thật cập nhật mỗi phút:** [runbook live snapshots](../streaming-layer/LIVE_AVIATIONSTACK.md). Profile demo mặc định 15 request, pipeline một phút riêng và UI tự theo cửa sổ mới nhất.
+
+**Bản streaming v2:** [Hướng dẫn hoàn thiện M5 và chạy dữ liệu thật](doc_guide/HOAN_THIEN_M5_STREAMING.md).
+Writer chung cho M4/M5, timestamp UTC đầy đủ, replay/revision guards và đọc
+legacy không xóa dữ liệu. Trang Streaming có KPI, timeline, phân bố delay,
+xếp hạng hãng/sân bay, Sankey, heatmap và CSV; không tạo dữ liệu khi nguồn trống.
+`complete_m5.ps1` nạp/verify M2 thật; `start_m4.ps1` start job;
+`verify_streaming.ps1` xuất report và JSONL. Xem contract v2 trước khi tích hợp.
+
+
 **Hướng dẫn chính để cài đặt và chạy từ đầu:**
 [HUONG_DAN_CHAY_TU_DAU_DEN_OUTPUT_M5.md](doc_guide/HUONG_DAN_CHAY_TU_DAU_DEN_OUTPUT_M5.md).
 Bao gồm nhận dữ liệu M2, Docker, nạp/kiểm tra MongoDB, bảng hãng–tuyến,
@@ -9,8 +23,10 @@ mở dashboard, xử lý lỗi và bàn giao.
 
 M5 nạp 13 bảng KPI và 7 bảng box của M2 vào MongoDB, kiểm tra toàn bộ giá trị,
 rồi phục vụ dashboard Streamlit. Hỗ trợ cả JSONL export và đọc trực tiếp KPI
-Parquet trên HDFS. Writer streaming có contract đề xuất; cần M4 tích hợp và
-kiểm thử end-to-end trước khi nghiệm thu streaming.
+Parquet trên HDFS. M4 sử dụng writer streaming chung để validate, ghi revision
+bền vững và phục vụ dashboard theo source/pipeline/window. Luồng Kafka → M4 →
+MongoDB → UI đã được chạy với observations AviationStack giữ trong Kafka;
+xem report nghiệm thu ở `evidence/m5_completion_report.json`.
 
 **Cài đặt và chạy từ đầu trên máy thành viên khác:**
 [HUONG_DAN_CHAY_TU_DAU_DEN_OUTPUT_M5.md](doc_guide/HUONG_DAN_CHAY_TU_DAU_DEN_OUTPUT_M5.md).
@@ -44,7 +60,7 @@ document; run lỗi không thay snapshot đang phục vụ.
 ```text
 M2 HDFS aggregate Parquet → JSONL + manifest ─┐
 M2 HDFS aggregate Parquet → M5 Spark adapter ├→ validate → MongoDB → dashboard
-M4 full window aggregates → versioned writer┘                    (chờ tích hợp M4)
+M4 full window aggregates → shared v2 writer┘
 ```
 
 - Dashboard: http://localhost:8501.
@@ -79,7 +95,7 @@ Tài liệu:
 - [Hướng dẫn chạy nhanh](doc_guide/HUONG_DAN_CHAY_M5.md)
 - [Mô tả task M5](doc_guide/TaskM5.pdf)
 - [Mở MongoDB, xem collection và giải thích các trường](doc_guide/HUONG_DAN_XEM_MONGODB_VA_GIAI_THICH_COLLECTIONS.md)
-- [Contract đề xuất M4 → M5](contracts/M4_TO_M5.md)
+- [Contract M4 → M5 v2](contracts/M4_TO_M5.md)
 
 Kiểm thử ngay bằng Docker, không cần cài Python Windows:
 
@@ -99,3 +115,9 @@ $env:M5_TEST_MONGO_URI = 'mongodb://localhost:27017'
 Tests tạo/xóa database tên ngẫu nhiên `aero_m5_test_*`, không dùng database
 phục vụ. Khi không đặt `M5_TEST_MONGO_URI`, các integration tests được đánh
 dấu SKIP; unit tests vẫn chạy. Không ghi fixture mô phỏng vào database demo.
+
+Bản React nâng cao: [bản đồ bang và các chart theo PDF](doc_guide/CHARTS_THEO_PDF_VA_BAN_DO_BANG.md), mở http://localhost:3000/visualizations.
+
+Giao diện mới: [nền ảnh máy bay, thẻ kính mờ và cách cập nhật web](doc_guide/GLASS_DASHBOARD.md).
+
+**Chart update (01/12/2026):** [Đối chiếu 66 mục trong testing.txt, checkbox so sánh hãng/sân bay, bản đồ fullscreen và giới hạn dữ liệu](doc_guide/DOI_CHIEU_TESTING_VA_NANG_CAP_CHART.md).

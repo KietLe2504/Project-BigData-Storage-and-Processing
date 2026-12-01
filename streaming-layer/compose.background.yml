@@ -1,0 +1,86 @@
+# Merge with streaming-layer/compose.yml. Reuses aero-streaming and its Kafka volume.
+services:
+  m4-worker:
+    image: aero-m4-worker:1.0.0
+    build:
+      context: ..
+      dockerfile: streaming-layer/Dockerfile.m4
+    container_name: aero-m4-worker
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 45s
+    environment:
+      M5_MONGO_URI: mongodb://mongo:27017
+      M5_DATABASE: ${M5_DATABASE:-aero_m5}
+      M4_ALLOWED_SOURCES: aviationstack
+      M4_PIPELINE_ID: m4-flight-snapshots-1m-v1
+      M4_WINDOW_DURATION: 1 minute
+      M4_CHECKPOINT: hdfs://namenode:9000/aero/checkpoints/m4/flight-snapshots-1m-v1
+      M4_STARTING_OFFSETS: latest
+      M4_KAFKA_BOOTSTRAP: kafka:9092
+      M4_KAFKA_TOPIC: flight-realtime
+      M4_HEALTH_FILE: /app/state/m4_query.json
+    volumes:
+      - ./state:/app/state
+    networks:
+      - batch_net
+    depends_on:
+      kafka:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python3", "/app/m4_worker.py", "--healthcheck"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 90s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+
+  producer:
+    image: aero-m3-producer:1.0.0
+    build:
+      context: .
+      dockerfile: Dockerfile.producer
+    container_name: aero-m3-producer
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 45s
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_TOPIC: flight-realtime
+      M3_TARGET_PIPELINE: m4-flight-snapshots-1m-v1
+      M3_MODE: api
+      M3_SECRET_ENV: /run/secrets/aviationstack.env
+      M3_LEDGER: /var/lib/aero-producer/requests.sqlite3
+    secrets:
+      - source: aviationstack_env
+        target: aviationstack.env
+    volumes:
+      - ./state:/app/state
+      - producer_ledger:/var/lib/aero-producer
+    networks:
+      - batch_net
+    depends_on:
+      m4-worker:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "background_producer.py", "--healthcheck"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+
+secrets:
+  aviationstack_env:
+    file: ./.env
+
+volumes:
+  producer_ledger:

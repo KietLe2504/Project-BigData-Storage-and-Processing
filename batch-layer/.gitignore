@@ -5,6 +5,7 @@ raw/
 processed/
 spark_jobs/export/
 *.csv
+!spark_jobs/airport_timezones.csv
 *.parquet
 *.zip
 

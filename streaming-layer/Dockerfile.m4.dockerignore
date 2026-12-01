@@ -1,0 +1,14 @@
+**
+!streaming-layer/
+!streaming-layer/Dockerfile.m4
+!streaming-layer/m4_worker.py
+!streaming-layer/producer_runtime.py
+!batch-layer/
+!batch-layer/spark_jobs/
+!batch-layer/spark_jobs/m4_flight_status.py
+!batch-layer/spark_jobs/12_backfill_stream_distributions.py
+!serving-layer/
+!serving-layer/m5/
+!serving-layer/m5/**
+!streaming-layer/preload_connector.py
+**/__pycache__/**

@@ -15,3 +15,22 @@ doc_guide/*
 !doc_guide/HUONG_DAN_CHAY_TU_DAU_DEN_OUTPUT_M5.md
 !doc_guide/TaskM5.pdf
 !doc_guide/HUONG_DAN_XEM_MONGODB_VA_GIAI_THICH_COLLECTIONS.md
+
+!doc_guide/HOAN_THIEN_M5_STREAMING.md
+
+# React/FastAPI migration
+.venv-web/
+web/node_modules/
+web/dist/
+web/test-results/
+web/playwright-report/
+!doc_guide/HUONG_DAN_CHAY_REACT_FASTAPI.md
+
+!doc_guide/CHARTS_THEO_PDF_VA_BAN_DO_BANG.md
+!doc_guide/STREAMING_EXPLORER.md
+
+!doc_guide/STREAMING_CHARTS_THEO_PDF.md
+
+!doc_guide/COMMAND_CENTER_V2.md
+!doc_guide/GLASS_DASHBOARD.md
+!doc_guide/DOI_CHIEU_TESTING_VA_NANG_CAP_CHART.md

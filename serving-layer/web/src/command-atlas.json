@@ -1,0 +1,330 @@
+[
+  {
+    "id": "H01",
+    "title": "Scale & Performance"
+  },
+  {
+    "id": "H02",
+    "title": "Monthly Trends"
+  },
+  {
+    "id": "H03",
+    "title": "Which Year Performed Better?"
+  },
+  {
+    "id": "H04",
+    "title": "12-Month Seasonality"
+  },
+  {
+    "id": "H05",
+    "title": "Unusual Days"
+  },
+  {
+    "id": "H06",
+    "title": "Departure Hours"
+  },
+  {
+    "id": "H07",
+    "title": "Day of Week"
+  },
+  {
+    "id": "H08",
+    "title": "Holidays & Anomalies"
+  },
+  {
+    "id": "H09",
+    "title": "Traffic Share"
+  },
+  {
+    "id": "H10",
+    "title": "Ranking Changes"
+  },
+  {
+    "id": "H11",
+    "title": "Multidimensional Reliability"
+  },
+  {
+    "id": "H12",
+    "title": "Scale vs Performance"
+  },
+  {
+    "id": "H13",
+    "title": "Airline Delay Distribution"
+  },
+  {
+    "id": "H14",
+    "title": "Delay tail risk"
+  },
+  {
+    "id": "H15",
+    "title": "Market Share over Time"
+  },
+  {
+    "id": "H16",
+    "title": "Year-over-Year Change"
+  },
+  {
+    "id": "H17",
+    "title": "Airport Network by State"
+  },
+  {
+    "id": "H18",
+    "title": "Lower-Performing Airports"
+  },
+  {
+    "id": "H19",
+    "title": "Airport Seasonality"
+  },
+  {
+    "id": "H20",
+    "title": "Traffic Hierarchy"
+  },
+  {
+    "id": "H21",
+    "title": "Arrival–Departure Balance"
+  },
+  {
+    "id": "H22",
+    "title": "Leading Airlines"
+  },
+  {
+    "id": "H23",
+    "title": "Airport Profiles"
+  },
+  {
+    "id": "H24",
+    "title": "Destination airport"
+  },
+  {
+    "id": "H25",
+    "title": "Major Route Network"
+  },
+  {
+    "id": "H26",
+    "title": "Airport–Airline–Destination Flows"
+  },
+  {
+    "id": "H27",
+    "title": "Busiest Route Pairs"
+  },
+  {
+    "id": "H28",
+    "title": "Major Hubs"
+  },
+  {
+    "id": "H29",
+    "title": "Routes above Baseline Delay"
+  },
+  {
+    "id": "H30",
+    "title": "Route & Airline Competition"
+  },
+  {
+    "id": "H31",
+    "title": "Delay Shape"
+  },
+  {
+    "id": "H32",
+    "title": "Monthly Distribution"
+  },
+  {
+    "id": "H33",
+    "title": "Delay Severity & Missing Samples"
+  },
+  {
+    "id": "H34",
+    "title": "Delay Causes"
+  },
+  {
+    "id": "H35",
+    "title": "Cancellation Causes"
+  },
+  {
+    "id": "H36",
+    "title": "Delay Recovery & Disruptions"
+  },
+  {
+    "id": "H37",
+    "title": "Weekday × Hour / Airport × Hour"
+  },
+  {
+    "id": "H38",
+    "title": "Route Distance"
+  },
+  {
+    "id": "H39",
+    "title": "Scheduled vs Actual"
+  },
+  {
+    "id": "H40",
+    "title": "Aircraft Registration"
+  },
+  {
+    "id": "H41",
+    "title": "Delay propagation"
+  },
+  {
+    "id": "H42",
+    "title": "Flight number detail"
+  },
+  {
+    "id": "H43",
+    "title": "Location Details"
+  },
+  {
+    "id": "H44",
+    "title": "Cleaning Process"
+  },
+  {
+    "id": "H45",
+    "title": "Missing Data"
+  },
+  {
+    "id": "H46",
+    "title": "Data Coverage"
+  },
+  {
+    "id": "H47",
+    "title": "CSV vs Parquet"
+  },
+  {
+    "id": "H48",
+    "title": "HDFS Storage"
+  },
+  {
+    "id": "H49",
+    "title": "Publish & MongoDB"
+  },
+  {
+    "id": "H50",
+    "title": "Benchmarks & Error Logs"
+  },
+  {
+    "id": "S01",
+    "title": "Observation Sample Size"
+  },
+  {
+    "id": "S02",
+    "title": "Delay Severity"
+  },
+  {
+    "id": "S03",
+    "title": "Observations by Window"
+  },
+  {
+    "id": "S04",
+    "title": "UTC Day/Hour Coverage"
+  },
+  {
+    "id": "S05",
+    "title": "Sample Variation by UTC"
+  },
+  {
+    "id": "S06",
+    "title": "Departure Delay Shape"
+  },
+  {
+    "id": "S07",
+    "title": "Coverage & OTP"
+  },
+  {
+    "id": "S08",
+    "title": "Freshness & Source"
+  },
+  {
+    "id": "S09",
+    "title": "Airport Traffic"
+  },
+  {
+    "id": "S10",
+    "title": "Airport Share"
+  },
+  {
+    "id": "S11",
+    "title": "Airport performance"
+  },
+  {
+    "id": "S12",
+    "title": "Airport Delay Distribution"
+  },
+  {
+    "id": "S13",
+    "title": "Airlines at Airports"
+  },
+  {
+    "id": "S14",
+    "title": "Delay Severity by Airport"
+  },
+  {
+    "id": "S15",
+    "title": "Airport × Window"
+  },
+  {
+    "id": "S16",
+    "title": "Airline Share"
+  },
+  {
+    "id": "S17",
+    "title": "Airline Distribution"
+  },
+  {
+    "id": "S18",
+    "title": "Airline Performance Comparison"
+  },
+  {
+    "id": "S19",
+    "title": "Airline Traffic by Window"
+  },
+  {
+    "id": "S20",
+    "title": "Observed Routes"
+  },
+  {
+    "id": "S21",
+    "title": "Airlines Connecting Routes"
+  },
+  {
+    "id": "S22",
+    "title": "OD matrix & route share"
+  },
+  {
+    "id": "S23",
+    "title": "Routes with Higher Delay"
+  },
+  {
+    "id": "S24",
+    "title": "API Budget"
+  },
+  {
+    "id": "S25",
+    "title": "Producer Status"
+  },
+  {
+    "id": "S26",
+    "title": "KPI Quality"
+  },
+  {
+    "id": "S27",
+    "title": "Poll record flow"
+  },
+  {
+    "id": "S28",
+    "title": "M4 query state"
+  },
+  {
+    "id": "S29",
+    "title": "Window revisions"
+  },
+  {
+    "id": "S30",
+    "title": "Flight detail & status"
+  },
+  {
+    "id": "S31",
+    "title": "Arrival Delay / State Transitions"
+  },
+  {
+    "id": "S32",
+    "title": "Operational Telemetry"
+  }
+]

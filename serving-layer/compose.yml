@@ -28,6 +28,12 @@ services:
 
   dashboard:
     <<: *app
+    environment:
+      M5_MONGO_URI: mongodb://mongo:27017
+      M5_DATABASE: ${M5_DATABASE:-aero_m5}
+      M5_INGESTION_STATUS_PATH: /app/m3-state/producer_status.json
+    volumes:
+      - ../streaming-layer/state:/app/m3-state:ro
     restart: unless-stopped
     ports:
       - "127.0.0.1:${M5_DASHBOARD_PORT:-8501}:8501"

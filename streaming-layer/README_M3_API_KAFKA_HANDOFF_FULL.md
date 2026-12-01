@@ -1,5 +1,7 @@
 # AERO M3 — Workflow triển khai AviationStack → Kafka sau khi nhận bàn giao M5
 
+**Live snapshot profile (API thật mỗi phút, có budget):** xem [LIVE_AVIATIONSTACK.md](LIVE_AVIATIONSTACK.md). API `--loop` hiện yêu cầu `--max-requests`; default một lần/changes vẫn giữ nguyên.
+
 > **Điểm bắt đầu của workflow:** Batch M1/M2 đã có kết quả, Serving Layer M5 đã chạy và bàn giao cho nhóm **MongoDB + dashboard + streaming writer + contract M4→M5**. Từ điểm này, tài liệu ghi lại **các bước đã thực hiện để xây dựng M3, kiểm chứng đầu ra và bàn giao cho M4**. Đây **không** phải tài liệu khởi động lại sau khi tắt máy, cũng không yêu cầu chạy lại toàn bộ batch. Lệnh PowerShell được viết cho Windows/VS Code tại `C:\Users\Acer\Project-BigData-Storage-and-Processing-1`.
 >
 > **Phạm vi nghiệm thu:** API AviationStack thật → Kafka topic → Consumer đã được người thực hiện chứng minh bằng output. Spark Structured Streaming M4 → MongoDB M5 vẫn đang chờ tích hợp end-to-end; không đánh dấu PASS nếu chưa có log riêng.

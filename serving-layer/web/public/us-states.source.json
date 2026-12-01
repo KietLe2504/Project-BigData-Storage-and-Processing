@@ -1,0 +1,8 @@
+{
+  "publisher": "Natural Earth",
+  "license": "Public domain",
+  "source": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_admin_1_states_provinces.geojson",
+  "features": 51,
+  "coverage": "50 US states and District of Columbia; territories not included",
+  "sha256": "4449c17005ff71796589a850c0319de56cfa6bc18558150b93082472cc21b677"
+}

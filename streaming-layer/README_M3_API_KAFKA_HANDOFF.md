@@ -1,5 +1,7 @@
 # AERO — M3 AviationStack API + Kafka: hướng dẫn chạy, xử lý lỗi và bàn giao M4
 
+**Live snapshot profile (API thật mỗi phút, có budget):** xem [LIVE_AVIATIONSTACK.md](LIVE_AVIATIONSTACK.md). API `--loop` hiện yêu cầu `--max-requests`; default một lần/changes vẫn giữ nguyên.
+
 > **Phạm vi:** Tài liệu dành cho thành viên phụ trách API/Kafka (trong một số trao đổi gọi là M6). Mô tả kiến trúc toàn dự án để phối hợp M2/M5, nhưng **không** thay thế hướng dẫn chi tiết của hai nhóm. Kiểm tra theo GitHub `main` ngày 15/11/2026 và bằng chứng terminal do người thực hiện cung cấp. `streaming-layer` hiện là code trên máy/branch `feature/api-kafka-ingestion`, **chưa được xác minh trên GitHub `main`**; lệnh dưới đây dựa vào các tên file và hành vi đã được người thực hiện chạy thành công. Không coi các ví dụ output là log kiểm thử mới.
 
 ## 1. Mục tiêu và kiến trúc tổng thể

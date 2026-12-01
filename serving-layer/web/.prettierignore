@@ -1,0 +1,8 @@
+src/api-schema.d.ts
+public/world.geojson
+package-lock.json
+tests/fixtures/
+dist/
+node_modules/
+playwright-report/
+test-results/

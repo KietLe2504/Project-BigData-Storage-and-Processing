@@ -1,0 +1,10 @@
+**
+!requirements.txt
+!api_client.py
+!flight_schema.py
+!producer_runtime.py
+!producer.py
+!automation_budget.py
+!automation_config.py
+!background_producer.py
+!Dockerfile.producer

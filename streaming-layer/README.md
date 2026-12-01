@@ -1,6 +1,16 @@
 # AERO M3 — AviationStack API → Kafka
 
-This new module is a **proposal for M3**, not a preexisting part of the team's repository. It does not modify M2/M5. Run commands in PowerShell from the project ROOT unless stated otherwise.
+**Live API snapshots (60 seconds, bounded demo):** [LIVE_AVIATIONSTACK.md](LIVE_AVIATIONSTACK.md).
+Supports snapshots/changes, bounded pagination, request caps, status telemetry and one active producer.
+The default remains one poll in changes mode.
+
+M3 fetches real AviationStack responses and publishes flight observations to Kafka. The M5 live profile reads its polling telemetry and processes snapshot observations through a separate one-minute M4 pipeline. Run commands in PowerShell from the project ROOT unless stated otherwise.
+
+## Chạy nền tự động bằng Docker
+
+Xem [BACKGROUND_STREAMING.md](BACKGROUND_STREAMING.md): M3/M4 chạy nền, giữ lịch và budget
+request theo tháng qua restart. Profile đã chọn là 60 request/tháng, 12 giờ/lần.
+Sau cấu hình ban đầu có thể dùng `START_STREAMING.cmd` ở root để khởi động stack.
 
 ## Prerequisites
 
@@ -60,7 +70,7 @@ Producer prints SENT + POLL; Consumer prints JSONs with `"source": "simulated"`.
 .\.venv\Scripts\python.exe consumer.py --max-messages 10
 ```
 
-When API succeeds, at least one JSON may have `source: aviationstack`; an empty API response or invalid flight fields may yield zero messages. If there is no new state, publishes zero. The example uses `dep_iata=JFK`, `limit=25`, and only FIRST page, so this is a sample, not complete global streaming. For repeated polls, `--loop` uses `POLL_INTERVAL_SECONDS` (default 12 hours) and can consume API quota.
+When API succeeds, at least one JSON may have `source: aviationstack`; an empty API response or invalid flight fields may yield zero messages. If there is no new state, publishes zero. The example uses `dep_iata=JFK`, `limit=25`, and only FIRST page, so this is a sample, not complete global streaming. For repeated polls, API `--loop` now requires an explicit `--max-requests` session budget. See the live snapshots runbook below.
 
 ## 5. Handoff to M4
 

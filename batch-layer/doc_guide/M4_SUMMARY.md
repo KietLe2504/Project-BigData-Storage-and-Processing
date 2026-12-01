@@ -1,5 +1,10 @@
 # M4 — Spark Structured Streaming: Kafka → MongoDB
 
+**Cập nhật tích hợp M5 v2 (29/11/2026):** M4 gọi writer chung M5. Chạy bằng
+[`start_m4.ps1`](../../serving-layer/scripts/start_m4.ps1), xem
+[runbook](../../serving-layer/doc_guide/HOAN_THIEN_M5_STREAMING.md) và
+[contract chuẩn](../../serving-layer/contracts/M4_TO_M5.md).
+
 **Dự án:** AERO — Big Data Storage and Processing  
 **Mã xử lý:** `batch-layer/spark_jobs/m4_flight_status.py`  
 **Runtime:** Apache Spark 3.5.3  
@@ -154,7 +159,7 @@ Ví dụ:
 }
 ```
 
-`scope` là thông tin nội bộ để kiểm tra/log; MongoDB không cần trường top-level `scope`. Cấp grouping được thể hiện bởi các dimension có giá trị khác `.`.
+`scope` được writer v2 suy ra từ dimensions và lưu top-level để phục vụ UI/index. Các dimension không thuộc cấp đang xét được hiển thị bằng `.`.
 
 ## 6. Định nghĩa KPI
 
@@ -163,6 +168,7 @@ Sau khi giữ observation mới nhất cho mỗi `flight_key`, M4 tính các met
 | Metric | Định nghĩa |
 |---|---|
 | `flights` | Số `flight_key` phân biệt trong source/window/group |
+| `dep_n` | Mẫu số departure delay hợp lệ; bằng on_time + delayed15 |
 | `cancelled` | Số chuyến có status `cancelled` hoặc `canceled` |
 | `diverted` | Số chuyến có status `diverted` |
 | `on_time` | Số chuyến có `departure_scheduled` hợp lệ và `departure_delay < 15` phút |
@@ -185,7 +191,10 @@ Các metric trên phản ánh departure delay trong stream; không nên diễn g
 
 ## 7. Hợp đồng output M4 → MongoDB và revision
 
-Mỗi window/group được ghi thành một flat document với 17 trường:
+Mỗi window/group được ghi thành một flat document v2. Ví dụ dưới minh họa
+các trường nghiệp vụ; writer còn lưu `schema_version`, `scope`, `dep_n`,
+`window_start_utc`/`window_end_utc` dạng BSON datetime UTC, `dimensions_key`,
+`delay_basis` và content hashes. Contract chuẩn liệt kê đầy đủ các trường:
 
 ```json
 {
@@ -199,6 +208,7 @@ Mỗi window/group được ghi thành một flat document với 17 trường:
   "origin": ".",
   "dest": "SYR",
   "flights": 1,
+  "dep_n": 1,
   "cancelled": 0,
   "diverted": 0,
   "on_time": 1,
@@ -237,7 +247,7 @@ Các dimension không thuộc grouping hiện tại được lưu bằng `"."`. 
 
 ### 7.2. Sinh revision
 
-M4 thực hiện:
+M4 gọi `m5.stream_writer.write_full_aggregate`; writer chung thực hiện:
 
 1. Tạo logical identity ổn định từ `source`, `pipeline_id`, window và dimension combination.
 2. Tìm document hiện tại trong `stream_window_kpi`.

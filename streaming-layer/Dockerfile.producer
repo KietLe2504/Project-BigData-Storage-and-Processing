@@ -1,0 +1,7 @@
+FROM python:3.12.12-slim-bookworm
+WORKDIR /app
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+COPY requirements.txt ./requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
+COPY api_client.py flight_schema.py producer_runtime.py producer.py automation_budget.py automation_config.py background_producer.py ./
+CMD ["python", "background_producer.py"]

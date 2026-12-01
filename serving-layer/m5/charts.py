@@ -5,9 +5,9 @@ import plotly.graph_objects as go
 
 from m5.metrics import summarize
 
-COLORS = {"traffic": "#60a5fa", "ontime": "#2dd4bf", "delay": "#fbbf24",
-          "cancel": "#fb7185", "purple": "#c4a2ff", "muted": "#64748b"}
-PALETTE = ["#60a5fa", "#2dd4bf", "#fbbf24", "#c4a2ff", "#fb7185", "#38bdf8",
+COLORS = {"traffic": "#8196ff", "ontime": "#4ed8bb", "delay": "#f5bd6b",
+          "cancel": "#f58ba5", "purple": "#b5a1f7", "muted": "#64748b"}
+PALETTE = ["#8196ff", "#4ed8bb", "#f5bd6b", "#b5a1f7", "#f58ba5", "#38bdf8",
            "#a3e635", "#f472b6", "#fb923c", "#818cf8", "#22d3ee", "#e879f9",
            "#fca5a5", "#34d399", "#fcd34d", "#93c5fd", "#d8b4fe", "#67e8f9",
            "#bef264", "#f9a8d4", "#fdba74", "#a5b4fc", "#5eead4", "#cbd5e1"]
@@ -18,7 +18,7 @@ LABELS = {"flights": "Số chuyến", "otp_operated": "Tỷ lệ đúng giờ", 
           "reliability_score": "Điểm tin cậy", "carrier": "Hãng bay", "origin": "Sân bay đi",
           "dest": "Sân bay đến", "year": "Năm"}
 RATE_METRICS = {"otp_operated", "cancel_rate", "delay15_rate"}
-RISK_SCALE = [[0, "#2dd4bf"], [.5, "#fbbf24"], [1, "#fb7185"]]
+RISK_SCALE = [[0, "#4ed8bb"], [.5, "#f5bd6b"], [1, "#f58ba5"]]
 
 
 def rgba(hex_color, alpha):

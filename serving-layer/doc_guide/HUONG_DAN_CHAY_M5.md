@@ -1,5 +1,8 @@
 # Chạy M5 từ output M2 đến MongoDB và Dashboard
 
+**Streaming M3 → M4 → M5:** dùng [runbook streaming v2](HOAN_THIEN_M5_STREAMING.md).
+Các bước dưới hướng dẫn nạp dữ liệu lịch sử M2.
+
 Đây là hướng dẫn tra cứu ngắn. Nếu cài trên máy mới hoặc hướng dẫn thành
 viên khác, đọc [hướng dẫn từ đầu đến output M5](HUONG_DAN_CHAY_TU_DAU_DEN_OUTPUT_M5.md)
 và [tài liệu mô tả task M5](TaskM5.pdf).

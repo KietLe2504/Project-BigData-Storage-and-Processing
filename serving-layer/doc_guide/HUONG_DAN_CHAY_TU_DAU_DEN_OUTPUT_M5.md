@@ -40,9 +40,10 @@ Docker tải MongoDB và cài dependencies Python theo các file của dự án.
 Compass là ứng dụng kết nối đến MongoDB đang chạy; mở Compass không thay
 thế bước khởi động server.
 
-Phạm vi đã có: batch lịch sử M2 → M5. M5 có writer và contract đề xuất cho
-streaming, nhưng vẫn cần M4 tích hợp và kiểm thử toàn luồng. Trang Streaming
-chờ dữ liệu không có nghĩa là phần lịch sử bị lỗi.
+Phạm vi hiện tại gồm batch lịch sử M2 → M5 và writer/visualization streaming M4 → M5.
+Xem [runbook streaming v2](HOAN_THIEN_M5_STREAMING.md) để chạy M3/Kafka/M4,
+kiểm tra output và hiển thị API observations. Trang Streaming trống khi chưa
+có aggregate trong đúng database/source/pipeline; lịch sử được nạp độc lập.
 
 ## 2. Thành viên khác phải nhận những gì?
 
@@ -444,7 +445,7 @@ sẽ có tổng nhỏ hơn. Với dữ liệu này 2026 chỉ gồm tháng 1–3
 | Tuyến bay | Chọn năm, origin/dest, toàn mạng hoặc Top | Bản đồ địa lý, luồng Sankey và so sánh các tuyến |
 | Danh mục hãng bay & sân bay | Chọn loại hồ sơ, tìm hãng/sân bay, chọn năm | Hồ sơ hãng với Top sân bay đi/đến; mạng kết nối sân bay; bấm điểm đổi sân bay, bấm đường xem thống kê cặp và phân bố hãng |
 | Phân phối delay | Chọn mức, kỳ, arr/dep và all/late | Median, Q1–Q3, râu box từ thống kê M2 |
-| Streaming | Xem trạng thái khi chưa tích hợp M4 | Chờ dữ liệu; chưa nghiệm thu streaming |
+| Streaming | KPI, timeline, donut delay, xếp hạng hãng/sân bay, Sankey/heatmap, CSV | M4 API observations → MongoDB; refresh UI 10 giây |
 | Dữ liệu & vận hành | Xem snapshot, coverage và bảng | Truy xuất nguồn và trạng thái bộ đang phục vụ |
 
 Di chuột để đọc số, click chú giải để ẩn/hiện chuỗi, kéo để zoom và nhấn đúp
@@ -624,7 +625,7 @@ và [xuất dữ liệu bàn giao M2 → M5](../../batch-layer/doc_guide/HUONG_D
 | [queries.py](../m5/queries.py), [metrics.py](../m5/metrics.py) | Lọc đúng chiều dữ liệu, gộp KPI từ count/sum |
 | [app.py](../app.py), [charts.py](../m5/charts.py), [dashboard.css](../assets/dashboard.css) | Trang dashboard, biểu đồ và giao diện |
 | [load_parquet.py](../m5/load_parquet.py) | Adapter tùy chọn đọc KPI/box Parquet trên HDFS |
-| [stream_writer.py](../m5/stream_writer.py), [contract M4](../contracts/M4_TO_M5.md) | Phần tích hợp streaming chờ M4 |
+| [stream_writer.py](../m5/stream_writer.py), [contract M4](../contracts/M4_TO_M5.md) | Writer chung M4/M5 v2, replay/revision và validation |
 
 Luồng đọc code dễ trình bày:
 `load_m2.ps1 → load_batch.py → contracts.py → batch_writer.py → MongoDB`,
@@ -658,7 +659,7 @@ document/index bằng Compass hoặc mongosh ở mục 7.2–7.3.
 | Compass không kết nối | Sai cổng hoặc MongoDB chưa healthy | Xem `docker compose -f compose.yml ps`; dùng URI Windows |
 | ParserError sau `spark.stop()`/Python | Dán sai ngôn ngữ vào PowerShell | M5 dùng các lệnh PowerShell ở đây; không cần notebook |
 | HDFS thiếu bảng/không resolve hostname | Chưa có output M2 hoặc mạng sai | Kiểm tra mục 12; JSONL không cần HDFS |
-| Trang Streaming chờ | Chưa tích hợp M4 | Nghiệm thu batch riêng; theo contract để nối M4 |
+| Trang Streaming chờ | Chưa có aggregate hợp lệ trong nguồn/database đang xem | Theo runbook streaming v2: kiểm tra Kafka, M4, database và source/pipeline |
 
 Đọc trạng thái/log khi cần, trong PowerShell tại `serving-layer`:
 
@@ -682,7 +683,7 @@ trực tiếp theo phụ lục A sẽ không tự tạo các log wrapper này.
 - [ ] Dashboard lọc được dữ liệu; giải thích đúng đơn vị, kỳ và mẫu số.
 - [ ] Có ảnh và log/report đúng lần chạy; đã tạo ZIP evidence.
 - [ ] Người nhận biết dừng/start mà giữ dữ liệu, biết vị trí output.
-- [ ] Ghi rõ streaming M4 còn chờ tích hợp; không gọi historical animation là live.
+- [ ] Streaming có report dữ liệu thật và nguồn/pipeline rõ; phân biệt refresh UI với poll API, không gọi historical animation là live.
 
 ## Phụ lục A. Chạy bằng lệnh Docker nếu `.ps1` bị chặn
 

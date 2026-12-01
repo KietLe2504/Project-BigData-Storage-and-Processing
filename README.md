@@ -1,5 +1,9 @@
 # US Air Traffic Big Data Pipeline 
 
+**Hướng dẫn chạy toàn bộ hiện tại (Windows và Linux):** [M1 → M2 → M3 → M4 → M5, Historical và Streaming trên cùng dashboard](HUONG_DAN_CHAY_M1_M2_M3_M4_M5_WINDOWS_LINUX.md). Bao gồm batch, chart supplements, Kafka/M4 chạy nền, nạp MongoDB, React/FastAPI và kiểm tra từng chặng.
+
+**M5 web application:** React/TypeScript + FastAPI implementation and Docker runbook: [Hướng dẫn React/FastAPI](serving-layer/doc_guide/HUONG_DAN_CHAY_REACT_FASTAPI.md). Uses the existing MongoDB with a read-only API; Streamlit remains available for comparison. Earlier status sections below describe the original milestone baseline; current verification is recorded in the serving-layer evidence.
+
 Air Traffic Exploration & Real-time Orchestration is a Big Data project for processing historical US flight data and near-real-time flight events. It combines batch and streaming pipelines following the **Lambda Architecture**.
 
 ## 1. Project Objectives
@@ -181,3 +185,14 @@ Run guides
 - [M5: MongoDB, loader và dashboard](serving-layer/README.md)
 - [M5: cài đặt, chạy từ đầu đến output và bàn giao](serving-layer/doc_guide/HUONG_DAN_CHAY_TU_DAU_DEN_OUTPUT_M5.md)
 - [Bàn giao output M2 cho M5](batch-layer/doc_guide/HUONG_DAN_BAN_GIAO_M2_M5.md)
+
+
+## Streaming chạy nền
+
+M3 và M4 có thể chạy bằng Docker để dashboard tự nhận dữ liệu khi máy/Docker hoạt động,
+không cần giữ terminal mở. Xem [hướng dẫn chạy nền](streaming-layer/BACKGROUND_STREAMING.md).
+Profile: tối đa 60 request dự án/tháng UTC, khoảng 12 giờ/lần; ledger và checkpoint được
+lưu qua restart. `START_STREAMING.cmd` khởi động lại stack với cấu hình đã lưu.
+
+
+[Streaming: các góc nhìn nghiệp vụ và biểu đồ theo PDF](serving-layer/doc_guide/STREAMING_CHARTS_THEO_PDF.md) — Histogram/Box/Violin từ thống kê M4, Calendar, ThemeRiver, Sunburst, Radar, Parallel Coordinates, Chord và Network Graph.
