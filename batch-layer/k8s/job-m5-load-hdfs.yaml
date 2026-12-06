@@ -1,0 +1,33 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: m5-load-hdfs
+  namespace: aero
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: loader
+          image: k3d-aero-registry.localhost:5000/aero-m5-hdfs:0.1.0
+          args:
+            - --master
+            - local[2]
+            - --driver-memory
+            - 1g
+            - --conf
+            - spark.hadoop.fs.defaultFS=hdfs://namenode:9000
+            - /app/m5/load_parquet.py
+          env:
+            - name: M5_MONGO_URI
+              value: mongodb://mongo:27017
+            - name: M5_DATABASE
+              value: aero_m5
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            limits:
+              cpu: "2"
+              memory: 2Gi

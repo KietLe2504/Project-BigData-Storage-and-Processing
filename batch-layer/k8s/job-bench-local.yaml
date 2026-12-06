@@ -1,0 +1,46 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: spark-bench-local
+  namespace: aero
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      serviceAccountName: spark-driver
+      restartPolicy: Never
+      enableServiceLinks: false
+      containers:
+        - name: driver
+          image: k3d-aero-registry.localhost:5000/aero-spark:0.1.3
+          env:
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            - name: PYSPARK_PYTHON
+              value: python3
+          command: ["bash", "-c"]
+          args:
+            - |
+              cat > /tmp/bench.py <<'PY'
+              import time
+              from pyspark.sql import SparkSession
+              t0 = time.time()
+              s = SparkSession.builder.appName("bench").getOrCreate()
+              s.sparkContext.parallelize(range(4), 4).count()
+              print("STARTUP_SECONDS", round(time.time() - t0, 1), "EXECUTORS", s.sparkContext.defaultParallelism)
+              df = s.read.parquet("hdfs://namenode:9000/aero/processed/year=2025")
+              for i in range(3):
+                  t = time.time()
+                  r = df.selectExpr("count(*) as n", "sum(hash(*)) as h").collect()[0]
+                  print("RUN", i + 1, "ROWS", r["n"], "SECONDS", round(time.time() - t, 1))
+              s.stop()
+              PY
+              /opt/spark/bin/spark-submit --master local[2] --driver-memory 1g \
+                --conf spark.hadoop.dfs.replication=1 \
+                --conf spark.jars.ivy=/tmp/.ivy2 \
+                /tmp/bench.py
+          resources:
+            requests: { cpu: 200m, memory: 768Mi }
+            limits:   { cpu: "2",  memory: 1536Mi }

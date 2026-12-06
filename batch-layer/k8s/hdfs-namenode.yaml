@@ -1,0 +1,76 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: namenode
+  namespace: aero
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    app: namenode
+  ports:
+    - name: rpc
+      port: 9000
+    - name: http
+      port: 9870
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: namenode
+  namespace: aero
+spec:
+  serviceName: namenode
+  replicas: 1
+  selector:
+    matchLabels:
+      app: namenode
+  template:
+    metadata:
+      labels:
+        app: namenode
+    spec:
+      containers:
+        - name: namenode
+          image: bde2020/hadoop-namenode:2.0.0-hadoop3.2.1-java8
+          ports:
+            - containerPort: 9000
+            - containerPort: 9870
+          env:
+            - name: CLUSTER_NAME
+              value: aero-cluster
+            - name: CORE_CONF_fs_defaultFS
+              value: hdfs://namenode:9000
+            - name: HDFS_CONF_dfs_replication
+              value: "1"
+            - name: HDFS_CONF_dfs_namenode_rpc___bind___host
+              value: 0.0.0.0
+            - name: HDFS_CONF_dfs_namenode_http___bind___host
+              value: 0.0.0.0
+            - name: HDFS_CONF_dfs_namenode_datanode_registration_ip___hostname___check
+              value: "false"
+            - name: HADOOP_HEAPSIZE_MAX
+              value: 384m
+          resources:
+            requests:
+              cpu: 100m
+              memory: 384Mi
+            limits:
+              cpu: "1"
+              memory: 768Mi
+          readinessProbe:
+            tcpSocket:
+              port: 9000
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          volumeMounts:
+            - name: data
+              mountPath: /hadoop/dfs/name
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 2Gi

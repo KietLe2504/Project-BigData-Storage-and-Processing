@@ -1,0 +1,35 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: kafka-topic
+  namespace: aero
+spec:
+  backoffLimit: 6
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: topic
+          image: apache/kafka:4.1.2
+          command: ["/opt/kafka/bin/kafka-topics.sh"]
+          args:
+            - --bootstrap-server
+            - kafka:9092
+            - --create
+            - --if-not-exists
+            - --topic
+            - flight-realtime
+            - --partitions
+            - "3"
+            - --replication-factor
+            - "1"
+          env:
+            - name: KAFKA_HEAP_OPTS
+              value: "-Xmx192m"
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
