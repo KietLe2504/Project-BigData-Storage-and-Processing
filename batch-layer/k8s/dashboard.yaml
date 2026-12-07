@@ -16,7 +16,7 @@ spec:
       enableServiceLinks: false
       containers:
         - name: dashboard
-          image: k3d-aero-registry.localhost:5000/aero-m5:0.1.2
+          image: k3d-aero-registry.localhost:5000/aero-m5:0.1.3
           ports:
             - containerPort: 8501
           env:
