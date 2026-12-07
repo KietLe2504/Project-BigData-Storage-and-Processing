@@ -1,0 +1,7 @@
+BTS_ZIP
+.git
+k8s
+evidence
+**/__pycache__
+*.csv
+*.parquet

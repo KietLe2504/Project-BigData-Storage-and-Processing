@@ -1,3 +1,4 @@
+import os
 from pyspark.sql import SparkSession
 from pyspark.sql.functions import col, trim
 from datetime import datetime
@@ -8,10 +9,10 @@ from datetime import datetime
 HDFS_RAW = "hdfs://namenode:9000/aero/raw/bts"
 HDFS_PROCESSED = "hdfs://namenode:9000/aero/processed"
 
-START_YEAR = 2022
-START_MONTH = 1
-END_YEAR = 2026
-END_MONTH = 3
+START_YEAR = int(os.environ.get("START_YEAR", "2022"))
+START_MONTH = int(os.environ.get("START_MONTH", "1"))
+END_YEAR = int(os.environ.get("END_YEAR", "2026"))
+END_MONTH = int(os.environ.get("END_MONTH", "3"))
 
 # =========================
 # 2. CREATE SPARK SESSION

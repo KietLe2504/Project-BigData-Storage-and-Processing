@@ -152,9 +152,6 @@ def make_record(row) -> dict[str, Any] | None:
         "on_time": int(sum(delay < 15 for delay in departure_delays)),
         "delayed15": int(sum(delay >= 15 for delay in departure_delays)),
         "delayed60": int(sum(delay >= 60 for delay in departure_delays)),
-        # Sum positive delay minutes only; early departures count as on-time but
-        # do not subtract minutes from the delay total.
-        "sum_dep_delay": float(sum(max(delay, 0.0) for delay in departure_delays)),
     }
 
     dimensions: dict[str, str] = {}

@@ -1,0 +1,32 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: producer-api
+  namespace: aero
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      enableServiceLinks: false
+      containers:
+        - name: producer
+          image: k3d-aero-registry.localhost:5000/aero-producer:0.2.0
+          command: ["python", "producer.py", "--mode", "api"]
+          env:
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              value: kafka:9092
+            - name: KAFKA_TOPIC
+              value: flight-realtime
+            - name: AVIATIONSTACK_DEP_IATA
+              value: JFK
+            - name: AVIATIONSTACK_LIMIT
+              value: "10"
+            - name: AVIATIONSTACK_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: aviationstack
+                  key: AVIATIONSTACK_API_KEY
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits:   { cpu: 500m, memory: 256Mi }
