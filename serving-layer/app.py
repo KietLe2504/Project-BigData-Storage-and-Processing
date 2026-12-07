@@ -729,7 +729,7 @@ def show_streaming(db):
 
     @st.fragment(run_every="10s")
     def panel():
-        data = list(db.stream_window_kpi.find({}, {"_id": 0}).sort("window_end", -1).limit(200))
+        data = list(db.stream_window_kpi.find({}, {"_id": 0}).sort("ingested_at", -1).limit(200))
         if not data:
             st.markdown('<div class="empty-state"><div class="signal">◌</div><h3>Đang chờ tín hiệu M4</h3><p>Khi aggregate streaming được kết nối, các cửa sổ mới sẽ tự cập nhật tại đây.</p></div>', unsafe_allow_html=True)
             st.info("Chưa kết nối dữ liệu M4. Cần tích hợp contract M4_TO_M5.md để hiển thị nguồn thực tế.")

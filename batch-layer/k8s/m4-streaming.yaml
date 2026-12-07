@@ -18,7 +18,7 @@ spec:
       enableServiceLinks: false
       containers:
         - name: m4
-          image: k3d-aero-registry.localhost:5000/aero-m4:0.1.0
+          image: k3d-aero-registry.localhost:5000/aero-m4:0.1.1
           command: ["/opt/spark/bin/spark-submit"]
           args:
             - --master
@@ -36,7 +36,7 @@ spec:
             - name: M4_ALLOWED_SOURCES
               value: simulated,aviationstack
             - name: M4_CHECKPOINT
-              value: hdfs://namenode:9000/aero/checkpoints/m4/demo-v1
+              value: hdfs://namenode:9000/aero/checkpoints/m4/demo-v3
             - name: M5_MONGO_URI
               value: mongodb://mongo:27017
             - name: M5_DATABASE
