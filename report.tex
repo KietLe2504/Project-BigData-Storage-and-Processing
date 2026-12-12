@@ -1,0 +1,702 @@
+\documentclass[12pt,a4paper]{article}
+
+% ---------- Packages ----------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm, left=3cm, right=2cm]{geometry}
+\usepackage{graphicx}
+\usepackage{setspace}
+\usepackage{fancyhdr}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{tikz}
+\usepackage{listings}
+\usepackage{xcolor}
+
+\lstdefinestyle{sparklog}{
+    basicstyle=\ttfamily\scriptsize,
+    breaklines=true,
+    breakatwhitespace=false,
+    columns=fullflexible,
+    keepspaces=true,
+    showstringspaces=false,
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    numbersep=8pt,
+    captionpos=b,
+    xleftmargin=1em,
+    framexleftmargin=1em
+}
+
+
+\graphicspath{{./}{figures}}
+\hypersetup{colorlinks=true, linkcolor=black, citecolor=black, urlcolor=blue}
+
+% ---------- Helpers ----------
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+
+% ---------- Formatting ----------
+\onehalfspacing
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Big Data Storage and Processing Report}
+\fancyhead[R]{\small \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% ---------- Metadata ----------
+\newcommand{\university}{HANOI UNIVERSITY OF SCIENCE AND TECHNOLOGY - SOICT}
+\newcommand{\faculty}{Data Science and Artificial Intelligence}
+\newcommand{\reporttitle}{US Air Traffic Exploration and Real-time Orchestration}
+\newcommand{\course}{Big Data Storage and Processing}
+\newcommand{\instructor}{Tran Viet Trung}
+\newcommand{\groupname}{Group 16}
+\newcommand{\classname}{DS-AI}
+\newcommand{\submissiondate}{December 2026}
+
+% ---------- Group Members Table (title page) ----------
+\newcommand{\membertable}{%
+\small
+\begin{tabular}{@{}p{0.05\textwidth}p{0.32\textwidth}p{0.18\textwidth}p{0.35\textwidth}@{}}
+    \toprule
+    \textbf{No.} & \textbf{Full Name} & \textbf{Student ID} & \textbf{Role} \\
+    \midrule
+    1 & Le Minh Kiet & 20235516 & Group leader \\
+    2 & Duong Hung Anh & 20235469 & Member \\
+    3 & Phan Dinh Trung & 20230093 & Member \\
+    4 & Le Tam Quang & 20230089 & Member \\
+    5 & Bui Huu Vinh & 20235575 & Member \\
+    \bottomrule
+\end{tabular}%
+}
+
+\begin{document}
+
+% ---------- Title Page ----------
+\begin{titlepage}
+    \centering
+    \noindent
+    \begin{minipage}[c]{0.8\textwidth}
+        \raggedright
+        {\large \textbf{\university} \par}
+        \vspace{0.3cm}
+        {\textbf{\faculty} \par}
+    \end{minipage}%
+    \hfill
+    \begin{minipage}[c]{0.2\textwidth}
+        \raggedleft
+        \IfFileExists{figures/logo-soict-hust-1.png}{\includegraphics[width=4cm]{figures/logo-soict-hust-1.png}}{[logo]}
+    \end{minipage}
+
+    \vspace{2cm}
+    {\Huge \textbf{ACADEMIC REPORT} \par}
+    \vspace{0.6cm}
+    {\LARGE \textbf{\reporttitle} \par}
+    \vspace{1.5cm}
+
+    \begin{tabular}{@{}ll@{}}
+        \textbf{Course:} & \course \\
+        \textbf{Instructor:} & \instructor \\
+        \textbf{Group:} & \groupname \\
+        \textbf{Class:} & \classname \\
+        \textbf{Submission date:} & \submissiondate \\
+    \end{tabular}
+
+    \vspace{1cm}
+    {\large \textbf{Group Members} \par}
+    \vspace{0.4cm}
+
+    \membertable
+    \vfill
+\end{titlepage}
+
+% ---------- Front Matter ----------
+\pagenumbering{arabic}
+\newpage
+
+% ---------- Main Matter ----------
+% ===== Section 1 =====
+\section{Problem Definition}
+\label{sec:introduction}
+
+\subsection{Selected Problem}
+Delays and cancellations make US air travel costly for airlines, airports and passengers. Understanding when, where and why flights are disrupted needs two kinds of data: years of historical records to find stable patterns, and live flight-status events to see what is happening now. The two are produced and consumed in very different ways, so combining them is a data-engineering problem rather than a single analysis.
+
+This project builds an end-to-end big data pipeline for US air traffic that (i) stores and processes historical flight records in batch, (ii) ingests flight-status events as a stream, and (iii) serves historical KPIs and near-real-time status through one dashboard. It targets four questions:
+\begin{itemize}
+  \item Which carriers and airports are the most punctual, and how has this changed from 2022 to 2026?
+  \item How do delays and cancellations vary by day, month, season and hour of the day?
+  \item What causes the delays (carrier, weather, air-traffic system, late-arriving aircraft)?
+  \item Which routes are delayed more than the baseline of their origin airport?
+\end{itemize}
+
+\textbf{Data sources.}
+\begin{itemize}
+  \item \textbf{BTS On-Time Reporting} (US Bureau of Transportation Statistics): January 2022 to March 2026, 51 monthly CSV files, 38 attributes, about 29.3 million flight records (5,492,517,074 bytes, 5.1~GiB, as CSV).
+  \item \textbf{AviationStack API} (or simulated events): flight-status events with scheduled and actual times, airport codes and delay duration.
+\end{itemize}
+
+\subsection{Key Metrics}
+Let $N_{\mathrm{sch}}$ be the number of scheduled flights, $N_{\mathrm{can}}$ the cancelled flights, $N_{\mathrm{mea}}$ the flights with a recorded arrival delay, $N_{\mathrm{ot}}$ the flights arriving less than 15 minutes late (early arrivals included), and $N_{15}$ the flights arriving 15 minutes or more late. The main metrics are
+\begin{equation}
+\mathrm{OTP}_{\mathrm{sch}}=\frac{N_{\mathrm{ot}}}{N_{\mathrm{sch}}},\qquad \mathrm{OTP}_{\mathrm{op}}=\frac{N_{\mathrm{ot}}}{N_{\mathrm{mea}}},\qquad
+\mathrm{CR}=\frac{N_{\mathrm{can}}}{N_{\mathrm{sch}}},\qquad
+\mathrm{DR}_{15}=\frac{N_{15}}{N_{\mathrm{mea}}}.
+\end{equation}
+A flight is late when it arrives at least 15 minutes after schedule (US DOT convention). Cancelled and diverted flights have no arrival delay (the value is null, not zero), so they count as not on time in $\mathrm{OTP}_{\mathrm{sch}}$ and are left out of the denominator of $\mathrm{OTP}_{\mathrm{op}}$ and $\mathrm{DR}_{15}$. Filling these nulls with zero would make cancelled flights look punctual. The two on-time rates differ in practice: for January 2025 the dashboard shows 81.21\% as $\mathrm{OTP}_{\mathrm{op}}$ (424,139 of 522,269 measured flights), while $\mathrm{OTP}_{\mathrm{sch}}$ would be 78.6\% (424,139 of 539,747 scheduled flights). The dashboard uses $\mathrm{OTP}_{\mathrm{op}}$, and the batch tables store both.
+
+\subsection{Suitability for Big Data}
+Table~\ref{tab:bigdata} maps the problem to the usual big data characteristics.
+
+\begin{table}[H]
+\centering
+\caption{Big data characteristics of the problem}
+\label{tab:bigdata}
+\small
+\begin{tabular}{@{}p{0.17\textwidth}p{0.74\textwidth}@{}}
+\toprule
+\textbf{Characteristic} & \textbf{Evidence in this project} \\
+\midrule
+Volume & About 29.3 million records with 38 attributes (5.1~GiB of CSV), growing by roughly 0.6 million records per month. \\
+Velocity & Flight-status events arrive continuously and must be processed within seconds to minutes, not in nightly batches. \\
+Variety & Tabular CSV files for history and semi-structured JSON for live events, with different schemas and time semantics. \\
+Veracity & Nulls that carry meaning (cancelled or diverted flights), duplicate records, late or duplicated events, and an API with usage limits. \\
+Value & KPIs on punctuality, cancellations, delay causes and network traffic that support operational and planning decisions. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+At the current size, the historical data alone could still be processed on one powerful machine. A distributed design is justified by (i) continuous growth of the data, (ii) the streaming workload, which needs a replayable and fault-tolerant pipeline, and (iii) the goal of using storage and processing patterns that scale out (partitioned columnar files, distributed joins and aggregations) without redesign.
+
+\subsection{Scope and Limitations}
+\textbf{In scope.}
+\begin{itemize}
+  \item US flights reported to BTS from January 2022 to March 2026.
+  \item Batch analytics at day, month and year level, by carrier, airport and route.
+  \item A streaming prototype with event-time windows, watermarking and checkpoint recovery.
+  \item A serving layer (MongoDB and a dashboard) that separates historical and real-time views.
+  \item Deployment on a local Kubernetes cluster (k3d) with one server node and one agent node.
+\end{itemize}
+
+\textbf{Limitations.}
+\begin{itemize}
+  \item AviationStack data is a sample: one request with a limit of 10 returned 10 of the 2,835 flights the API reported for the query (departures from JFK, first page only), and the free plan allows 100 requests per month. When live access is not enough, simulated events are used and always labelled as simulated, never presented as live data.
+  \item BTS and AviationStack records are not joined row by row, because there is no reliable common key (carrier, flight number, airports and time). The two sources are shown as separate views.
+  \item BTS delay-cause fields are filled only for flights 15 minutes or more late, and 2026 covers only the first quarter, so yearly comparisons must use the same period.
+  \item Predictive modelling is out of scope; the project is descriptive and monitoring-oriented.
+  \item Everything ran on one Windows laptop (7.6~GB RAM; Docker was given about 4.8~GiB and 6 CPUs). HDFS and Kafka use replication 1, so the cluster tolerates the loss of a process, not the loss of a disk or node.
+\end{itemize}
+
+% ===== Section 2 =====
+\section{Architecture and Design}
+
+\subsection{Overall Architecture}
+The system follows the \textbf{Lambda Architecture}: a batch layer for complete historical analysis, a speed layer for low-latency events, and a serving layer that exposes both.
+
+Lambda is chosen over Kappa because the history is bounded file data (51 files, about 29.3 million rows) that is best read in bulk from HDFS. Replaying four years of records through a message log would add cost without benefit. Lambda lets each workload use the engine that suits it. Its drawback is two code paths; this is reduced by using Spark for both layers and sharing the cleaning rules and schema definitions.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners=2pt, minimum width=2.5cm, minimum height=1.1cm, align=center, font=\scriptsize},
+  arr/.style={->, >=latex},
+  lab/.style={font=\tiny, inner sep=1.5pt},
+  layer/.style={draw, dashed, rounded corners=3pt}
+]
+% layers
+\draw[layer] (-1.5,3.1) rectangle (11.1,5.0);
+\draw[layer] (-1.5,1.05) rectangle (11.1,2.95);
+\draw[layer] (-1.5,-0.9) rectangle (11.1,0.95);
+\node[anchor=north west, font=\scriptsize\bfseries] at (-1.45,5.0) {Batch layer (historical)};
+\node[anchor=north west, font=\scriptsize\bfseries] at (-1.45,2.95) {Serving layer};
+\node[anchor=north west, font=\scriptsize\bfseries] at (-1.45,0.95) {Streaming layer (near-real-time)};
+% batch layer
+\node[box] (bts) at (0,4)   {BTS CSV\\51 monthly files};
+\node[box] (raw) at (3.2,4) {HDFS \texttt{/raw}\\CSV (immutable)};
+\node[box] (sb)  at (6.4,4) {Spark batch\\ETL + KPIs};
+\node[box] (pq)  at (9.6,4) {HDFS \texttt{/processed}\\Parquet year/month};
+% serving layer
+\node[box] (dash)  at (3.2,2) {Streamlit\\dashboard};
+\node[box] (mongo) at (6.4,2) {MongoDB\\KPIs + snapshots};
+% speed layer
+\node[box] (prod) at (0,0)   {Producer\\API / simulator};
+\node[box] (kfk)  at (3.2,0) {Kafka\\ \texttt{flight-realtime}};
+\node[box] (ss)   at (6.4,0) {Spark Structured\\Streaming};
+\node[box] (ev)   at (9.6,0) {HDFS\\checkpoint};
+% flows
+\draw[arr] (bts) -- (raw);
+\draw[arr] (raw) -- (sb);
+\draw[arr] (sb) -- (pq);
+\draw[arr] (prod) -- (kfk);
+\draw[arr] (kfk) -- (ss);
+\draw[arr] (ss) -- (ev);
+\draw[arr] (sb) -- node[lab, right] {upsert KPIs} (mongo);
+\draw[arr] (ss) -- node[lab, right] {upsert aggregates} (mongo);
+\draw[arr] (mongo) -- node[lab, above] {query} (dash);
+\end{tikzpicture}
+\caption{Lambda architecture of the system (arrows show the data flow).}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Components and Roles}
+Table~\ref{tab:components} lists each component, its role and why it fits.
+%
+
+\begin{table}[H]
+\centering
+\caption{Components, roles and rationale}
+\label{tab:components}
+\footnotesize
+\begin{tabular}{@{}p{0.08\textwidth}p{0.14\textwidth}p{0.27\textwidth}p{0.28\textwidth}p{0.10\textwidth}@{}}
+\toprule
+\textbf{Layer} & \textbf{Component} & \textbf{Role} & \textbf{Why it fits} & \textbf{Status} \\
+\midrule
+Batch & HDFS & Stores raw CSV and processed Parquet in separate areas & Write-once, read-many access; replication; large files; raw data stays untouched so ETL can be rerun & Implemented \\
+Batch & Apache Spark (PySpark) & Cleaning, type conversion, validation, aggregation and joins & In-memory parallel processing; one API for batch and streaming & Implemented \\
+Batch & Parquet (partitioned by year and month) & Columnar storage of cleaned data & Compression, column pruning and partition pruning & Implemented \\
+Speed & Producer (API or simulator) & Polls AviationStack or generates events, standardises JSON, adds collection time & Decouples the source and its API limits from processing & Implemented \\
+Speed & Apache Kafka & Buffers events in topic \texttt{flight-realtime} & Producer and consumer are independent; offsets allow replay and recovery & Implemented \\
+Speed & Spark Structured Streaming & Parses and validates events; event-time windows, watermark, checkpoint & Same engine as batch; built-in state management and recovery & Implemented \\
+Serving & MongoDB & Stores query-ready KPIs and flight snapshots & Fast key-based lookups; flexible documents; upserts make writes idempotent & Implemented \\
+Serving & Streamlit & Dashboard of historical trends and near-real-time status & Python only, quick to build & Implemented \\
+Infra & Docker Compose (development) and k3d Kubernetes cluster & Development, integration and final deployment & Reproducible environments; all services run as pods in one namespace & Implemented \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Data Flow}
+Following Figure~\ref{fig:arch}:
+\begin{enumerate}
+  \item The BTS monthly CSV files are loaded into the raw area of HDFS and are never modified afterwards.
+  \item Spark reads the raw files month by month, removes records without a flight date or airports, trims airport codes, removes duplicates on flight-related keys, and writes Parquet partitioned by year and month.
+  \item A Spark analytics job reads each processed month once, stores additive counts and sums, and rolls them up to day, month and year KPIs and delay-distribution statistics. These small tables are upserted into MongoDB.
+  \item The producer polls AviationStack (or the simulator), normalises each event to JSON with a collection timestamp and a \texttt{source} field, and publishes it to Kafka.
+  \item Spark Structured Streaming consumes the topic, validates events, aggregates them in event-time windows with a watermark, keeps its progress in an HDFS checkpoint, and upserts the aggregates into MongoDB.
+  \item The dashboard queries MongoDB only. It never reads HDFS directly, and it shows historical and real-time results in separate views.
+\end{enumerate}
+
+\subsection{Storage Layout and Interfaces}
+Table~\ref{tab:interfaces} fixes the contract between components, so members can work in parallel.
+
+\begin{table}[H]
+\centering
+\caption{Interfaces between components}
+\label{tab:interfaces}
+\footnotesize
+\begin{tabular}{@{}p{0.17\textwidth}p{0.20\textwidth}p{0.50\textwidth}@{}}
+\toprule
+\textbf{Interface} & \textbf{From $\rightarrow$ to} & \textbf{Contract} \\
+\midrule
+HDFS raw & Ingestion $\rightarrow$ Spark batch & \texttt{/aero/raw/bts/}, one CSV per month, never overwritten by processed data \\
+HDFS processed & Spark batch $\rightarrow$ analytics & \texttt{/aero/processed/year=YYYY/month=MM/}, Parquet, partition columns year and month \\
+HDFS analytics & Spark $\rightarrow$ MongoDB & \texttt{/aero/analytics/}, small KPI tables keyed by period, carrier, airport or route \\
+Kafka topic & Producer $\rightarrow$ streaming & Topic \texttt{flight-realtime}, JSON with flight identifier, event time, collection time and \texttt{source} (API or simulated) \\
+MongoDB & Spark $\rightarrow$ dashboard & One collection per KPI table plus a snapshot collection for streaming; upsert on the natural key \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Design Principles}
+\begin{itemize}
+  \item \textbf{Raw data is immutable.} Processed data can always be rebuilt by rerunning the ETL.
+  \item \textbf{Writes are idempotent.} Parquet partitions are overwritten per month and MongoDB writes are upserts, so reruns do not create duplicates.
+  \item \textbf{Compute once, aggregate many times.} Batch analytics stores additive counts and sums per month. Day, month and year KPIs are sums of these small tables, ratios are recomputed from totals (never averaged), and adding a month only processes that month.
+  \item \textbf{Historical and real-time views stay separate}, and simulated events are always labelled.
+  \item \textbf{Validate before scaling.} Each stage is developed on one month of data, checked, and only then run on all 51 months.
+\end{itemize}
+
+\subsection{Deployment Environments}
+Development and integration used Docker Compose. The system was then deployed on a local Kubernetes cluster (k3d: one server node, one agent node, a local image registry and a Traefik ingress), described in Section~\ref{sec:k8s}. Only environments that were actually run are reported.
+\section{Implementation Detail}
+\subsection{Source Code and Documentation}
+The code is in one Git repository with three directories.
+\begin{itemize}
+  \item \texttt{batch-layer/}: Spark jobs in \texttt{spark\_jobs/} (ETL \texttt{06\_batch\_process\_all.py}, \texttt{08\_verify\_partition.py}, \texttt{09\_count\_processed.py}, \texttt{10\_eda\_build.py}, \texttt{11\_check\_analytics.py} and the streaming job \texttt{m4\_flight\_status.py}), image definitions in \texttt{docker/} and Kubernetes manifests in \texttt{k8s/}.
+  \item \texttt{streaming-layer/}: the AviationStack client \texttt{api\_client.py}, the event schema \texttt{flight\_schema.py}, \texttt{producer.py} and \texttt{consumer.py}.
+  \item \texttt{serving-layer/}: the Streamlit application \texttt{app.py} and the \texttt{m5} package (MongoDB loader, queries, streaming reader and page).
+\end{itemize}
+Jobs take their parameters from environment variables (for example the first and last month of the ETL, or the checkpoint path of M4), so one file runs in a notebook, in Docker and as a Kubernetes Job. Notes for each module are kept in \texttt{doc\_guide/}.
+
+\subsection{Environment-specific Configuration}
+Configuration is passed as environment variables in the manifests. Two values differ from local development with Docker Compose: the Kafka address (\texttt{127.0.0.1:29092} for a client on the host, \texttt{kafka:9092} inside the cluster) and the NameNode host name (\texttt{aero-namenode} in Compose, \texttt{namenode} in the cluster).
+
+\begin{table}[H]
+\centering
+\caption{Main settings in the cluster}
+\label{tab:config}
+\footnotesize
+\begin{tabular}{@{}p{0.32\textwidth}p{0.38\textwidth}p{0.20\textwidth}@{}}
+\toprule
+\textbf{Setting} & \textbf{Value} & \textbf{Used by} \\
+\midrule
+\texttt{M4\_ALLOWED\_SOURCES} & \texttt{simulated,aviationstack} & M4 \\
+\texttt{M4\_CHECKPOINT} & \texttt{hdfs://namenode:9000/aero/checkpoints/m4/demo-v3} & M4 \\
+\texttt{M5\_MONGO\_URI}, \texttt{M5\_DATABASE} & \texttt{mongodb://mongo:27017}, \texttt{aero\_m5} & M4, dashboard \\
+\texttt{KAFKA\_BOOTSTRAP\_SERVERS} & \texttt{kafka:9092} & Producer \\
+\texttt{AVIATIONSTACK\_API\_KEY} & Kubernetes Secret \texttt{aviationstack} & Producer Job \\
+\texttt{AVIATIONSTACK\_DEP\_IATA}, \texttt{\_LIMIT} & \texttt{JFK}, \texttt{10} & Producer Job \\
+\texttt{spark.hadoop.dfs.\allowbreak replication} & \texttt{1} & Every Spark Job \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Deployment on Kubernetes}
+\label{sec:k8s}
+\textbf{Cluster.} We used k3d (K3s inside Docker) with one server node and one agent node, a local image registry on port 5000 and the Traefik ingress mapped to \texttt{localhost:8080}. Both nodes are containers on the same laptop and share its CPU and memory. The BTS directory was mounted into the cluster at creation time on the agent node only, because k3d cannot add mounts afterwards; the ingestion Job therefore runs on the agent.
+
+\textbf{Workloads.} Table~\ref{tab:workloads} lists the long-running components and the memory observed with \texttt{kubectl top}. Together the six pods used at most about 2.0~GiB (sum of the upper bounds); the two nodes used about 2.9~GiB in total, which presumably includes the operating system and cluster components, within the 4.8~GiB given to Docker.
+
+\begin{table}[H]
+\centering
+\caption{Long-running workloads in namespace \texttt{aero}}
+\label{tab:workloads}
+\footnotesize
+\begin{tabular}{@{}p{0.13\textwidth}p{0.17\textwidth}p{0.27\textwidth}p{0.12\textwidth}p{0.16\textwidth}@{}}
+\toprule
+\textbf{Component} & \textbf{Kind} & \textbf{Image} & \textbf{Volume} & \textbf{Memory (MiB)} \\
+\midrule
+NameNode & StatefulSet & bde2020 Hadoop & 2~GiB & 275--312 \\
+DataNode & StatefulSet & bde2020 Hadoop & 20~GiB & 235--258 \\
+Kafka & StatefulSet & \texttt{apache/kafka:4.1.2} & 2~GiB & 333--438 \\
+MongoDB & StatefulSet & \texttt{mongo:8.0.16} (WiredTiger cache 0.25~GB) & 2~GiB & 160--248 \\
+M4 & Deployment, Recreate & \texttt{aero-m4:0.1.1} & none & 556--625 \\
+Dashboard & Deployment, Service, Ingress & \texttt{aero-m5:0.1.3} & none & 55--114 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Batch work runs as Jobs on the \texttt{aero-spark} image (Spark 3.5.3, pandas, pyarrow and the job scripts). Table~\ref{tab:jobs} gives the durations measured by Kubernetes.
+
+\begin{table}[H]
+\centering
+\caption{Batch Jobs (duration as reported by Kubernetes, including pod start-up)}
+\label{tab:jobs}
+\footnotesize
+\begin{tabular}{@{}p{0.34\textwidth}p{0.34\textwidth}p{0.16\textwidth}@{}}
+\toprule
+\textbf{Job} & \textbf{Purpose} & \textbf{Duration} \\
+\midrule
+\texttt{ingest-bts} & 51 CSV files into HDFS & 14 min \\
+\texttt{etl-<year>} (5 Jobs) & CSV to Parquet, one Job per year & 3 min 52 s -- 11 min \\
+\texttt{verify-partition} & Row and partition check & 2 min 23 s \\
+\texttt{eda-build} & KPI and box-plot tables & 27 min \\
+\texttt{m5-load-hdfs}, \texttt{m5-verify} & Load snapshot into MongoDB, check & 1 min 46 s, 9 s \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Resource governance.} A ResourceQuota limits the namespace to 4 CPU and 4~GiB of memory in requests, 16 CPU (raised from 8 for Spark executors) and 8~GiB in limits, 30 pods, 10 volume claims and 40~GiB of storage. A LimitRange gives containers a default request of 100m CPU and 256~MiB and a default limit of 500m CPU and 512~MiB, with a maximum of 2~GiB per container. In steady state the quota showed 2,944~MiB of 4~GiB requested memory. This was close enough to the limit that it later decided how many Spark executors could run (Section~\ref{sec:k8slessons}).
+
+\textbf{Deployment strategy.} The namespace, quota and long-running components are applied together with \texttt{kubectl apply -k}; one-off Jobs are applied by hand. Images are built with a new tag for every change and pushed to the local registry, because nodes cache images by tag. M4 uses the \textit{Recreate} strategy, so the old pod stops before the new one starts and one streaming query owns the checkpoint at a time. The dashboard uses a rolling update with a readiness probe on \texttt{/\_stcore/health}. The API key is stored in a Secret and read through \texttt{secretKeyRef}, so it is not in an image or a manifest. Spark can also run natively on the cluster: the Job pod acts as the driver (client mode) with a ServiceAccount and a namespaced Role that may create and delete pods, services, config maps and volume claims, and the driver creates the executor pods. A script, \texttt{start-aero.ps1}, starts the cluster, waits for the six pods and opens the dashboard.
+
+\subsection{Monitoring}
+We used the tools that Kubernetes and the components already provide:
+\begin{itemize}
+  \item \textbf{Probes and events.} The dashboard and the DataNode have readiness probes. \texttt{kubectl get events} showed image pulls, probe failures after a restart and quota rejections.
+  \item \textbf{Resource use.} \texttt{kubectl top pod} gave the memory figures in Table~\ref{tab:workloads}; the quota status gave the namespace totals.
+  \item \textbf{Application logs.} M4 prints one line per written window (\texttt{inserted}, \texttt{updated} or \texttt{unchanged}) and one summary line per batch with the number of changed windows and replayed unchanged ones.
+  \item \textbf{Data freshness.} The streaming page of the dashboard shows the age of the newest \texttt{ingested\_at} and warns after 60 seconds.
+  \item \textbf{HDFS.} \texttt{dfsadmin -report} and \texttt{fsck} reported live DataNodes, under-replicated blocks and missing blocks.
+\end{itemize}
+We did not set up Prometheus, Grafana or alerts, and we did not capture the Spark UI. Monitoring is therefore manual.
+
+\subsection{Streaming Layer (M3 and M4)}
+
+
+\noindent\textbf{AviationStack and Kafka ingestion.}
+The near-real-time ingestion path was implemented in Python using an AviationStack API client, an event normalizer, a Kafka Producer and a Consumer for validation. Unlike the batch path, which reads historical BTS CSV files from HDFS, M3 polls flight-status snapshots and publishes individual UTF-8 JSON records to the \texttt{flight-realtime} topic. The Producer provides \texttt{mock} and \texttt{api} modes so that schema and broker connectivity can be tested without exhausting the external API quota. Kafka runs in Docker with three topic partitions and a replication factor of one. The Windows Producer connects through \texttt{127.0.0.1:29092}, while containers on the batch network use \texttt{kafka:9092}. Each message includes flight and airport identifiers, scheduled and actual timestamps, status, delays, a collection timestamp and stable identifiers used for state tracking. The API-to-Kafka-to-Consumer path was verified with real AviationStack observations; the Consumer retrieved ten JSON records. M4 reads this topic with Spark Structured Streaming and writes full window aggregates, which M5 reads.
+
+\noindent\textbf{Spark Structured Streaming.} The streaming layer was implemented in Python using Apache Spark Structured Streaming 3.5.3 to process flight-status observations published by the Kafka Producer. The Spark application consumes UTF-8 JSON messages from the \texttt{flight-realtime} topic using the Kafka SQL connector and applies an explicit schema to extract flight identifiers, event timestamps, airline and airport dimensions, flight status and departure-delay information. Incoming records are filtered according to schema version, event type, permitted data source and required fields to ensure that only valid observations contribute to the streaming aggregates. The event time is derived from the \texttt{observed\_at} field, with the Spark session configured to use UTC for consistent temporal processing. The pipeline employs five-minute tumbling windows, a ten-minute watermark for managing late-arriving events and a ten-second micro-batch trigger to periodically update the results. Within each window, multiple observations belonging to the same flight are resolved using \texttt{flight\_key}, retaining the latest observation according to event time and a stable event identifier to avoid counting repeated snapshots as separate flights. The resulting records are expanded into eight grouping levels based on airline, departure airport and arrival airport, ranging from system-wide aggregates to combinations of all three dimensions. For each group, the streaming layer computes full-window KPIs, including the number of distinct flights, cancelled and diverted flights, on-time departures, and delays exceeding 15 and 60 minutes. The aggregation results are emitted using Spark's update output mode and processed through \texttt{foreachBatch}, which delegates persistence to the MongoDB Writer. Each output document is flat: it contains the pipeline identifier, source, date, window start and end, the airline, departure airport and arrival airport (a dot for a dimension not used at that grouping level), the counts above and a persistent revision number. Revision management ensures that unchanged aggregates are not unnecessarily rewritten, while updated window results receive a new revision. Spark checkpointing on HDFS preserves streaming progress and state across restarts, supporting recovery of the same query without intentionally resetting Kafka offsets. The complete Spark Structured Streaming - MongoDB integration was validated by checking the generated aggregate documents in MongoDB and confirming their availability in the Streaming Dashboard, establishing a near-real-time processing path from Kafka flight observations to windowed operational KPIs.
+
+% =====================================================================
+\section{Lesson Learned}
+
+\subsection{Data Ingestion}
+Ingestion copies the 51 monthly BTS files to \texttt{/aero/raw/bts/} in HDFS. The directory is owned by root and is not modified afterwards, so the Spark user can read it but not change it, and the ETL can be rerun from it at any time.
+
+\textbf{Verification.} A successful exit code did not guarantee a complete upload: the upload of January 2022 failed on a DataNode write and was rerun with a retry script. We therefore compare bytes after the upload. On Kubernetes the ingestion Job (14 min) wrote 5,492,517,074 bytes to HDFS, equal to the source, and \texttt{fsck} reported a healthy file system with no under-replicated blocks. A file count would not reveal a truncated file; a byte count does.
+
+\textbf{Replication.} Spark Jobs that wrote to HDFS left under-replicated blocks, because the client default is 3 replicas and the cluster has one DataNode. Setting \texttt{spark.hadoop.dfs.\allowbreak replication=1} in each Job removed them. The value is read by the client, so it has to be present in every Job manifest.
+
+\textbf{API ingestion.} The producer builds a flight key from the flight date, flight number, airports and scheduled departure time (SHA-256 of a canonical JSON), and a second fingerprint of the flight state without the observation time. It publishes only when the fingerprint has changed, and it updates its state file only after Kafka acknowledges the message. A crash between the acknowledgement and the file write can still produce a duplicate, so downstream code must tolerate duplicates. The same state file made the mock producer unusable for repeated tests (it sends two fixed flights and then skips them), so we wrote a separate simulator that generates new flights. One real request with a limit of 10 published 10 events (\texttt{returned=10 published=10 unchanged=0 invalid=0}) and used 1 of the 100 monthly requests. The client reads only the first page, so the API data is a sample (Section~\ref{sec:introduction}).
+
+\subsection{Data Processing with Spark}
+The batch layer cleans 51 months of BTS data and computes KPIs and delay statistics. The notebook runs used local mode with 2 cores and a 2~GB driver; in the cluster the same code runs as Jobs (Section~\ref{sec:k8s}).
+
+\paragraph{Job optimization.}
+The first design scanned the raw data once per aggregation level. With $L$ levels (day, month, year, by carrier, airport, route) and $N$ raw rows, the cost grows with $L\cdot N$. The final design reads $N$ once and then works on small tables $S_l$:
+\begin{equation}
+T_{\mathrm{old}}\;\propto\;L\cdot N,\qquad
+T_{\mathrm{new}}\;\propto\;N+\sum_{l=1}^{L}S_l,\quad S_l\ll N .
+\end{equation}
+Each month is read once and reduced by one \texttt{groupBy().agg()} with 24 conditional aggregates. Day, month and year views are sums of the resulting tables, and ratios are computed last, because a ratio over many months must come from summed counts and not from an average of ratios. Quartiles cannot be added, so for each group we store a histogram of flights per delay minute and read the quantiles from its running total. This replaced \texttt{percentile\_approx} over the raw data, which took about 1,090~s of the 1,405~s of the first version (3 months). The final version built 51 months in about 593~s, or 11.6~s per month. The two runs cover different amounts of data, so they show the effect of the redesign but are not a controlled speed-up.
+
+Filters use built-in expressions. A Python UDF filter returned the same rows (0 differences in 537,902) but left \texttt{PushedFilters} empty, so Parquet could not skip data. Null handling is decided once: an empty delay means a cancelled or diverted flight and stays null, while empty delay-cause fields become 0.
+
+\paragraph{Memory management.}
+In local mode the driver also runs the tasks. Spark's unified memory (execution plus cache) is
+\begin{equation}
+M_{\mathrm{unified}}=(M_{\mathrm{heap}}-300\,\mathrm{MB})\cdot f,\qquad f=0.6,
+\end{equation}
+about 1.0~GB for a 2~GB heap. The raw data is far larger, so it is never cached. Only the month being processed is persisted (\texttt{MEMORY\_AND\_DISK}), because it feeds six aggregations, and it is released before the next month. On a small test, three repeated queries took 2.21~s without the cache and 1.38~s with it (0.12~s more to fill it).
+
+On Kubernetes the same arithmetic applies to the pod. An executor pod requests its heap plus overhead, and Spark adds at least 384~MiB of overhead unless it is set. A 512~MiB executor therefore requests 896~MiB; with \texttt{spark.executor.memoryOverhead=256m} it requests 768~MiB. This 128~MiB difference decided whether the second executor fitted in the namespace quota (Section~\ref{sec:k8slessons}).
+
+\paragraph{Partition tuning.}
+A common rule for the number of shuffle partitions $P$, with $D$ the shuffled data size, $S$ a target partition size and $C$ the number of cores, is
+\begin{equation}
+P\approx\max\!\Big(\Big\lceil\frac{D}{S}\Big\rceil,\;k\cdot C\Big),\qquad S\approx128\,\mathrm{MB},\; k\approx 2\text{--}4 .
+\end{equation}
+Our shuffled tables are far below $S$ and we have 2 cores, so the second term dominates and we set \texttt{spark.sql.shuffle.partitions} to 8 instead of 200. The value comes from the rule; we did not benchmark 8 against 200. For output we use \texttt{partitionBy("year",\allowbreak"month")}: a filter on one month scans 7 partitions instead of 329. Small tables are written with \texttt{coalesce(1)} to avoid many small files. Bucketing by carrier into 8 buckets removed the shuffle in a \texttt{groupBy} (\texttt{Exchange} nodes 2 $\rightarrow$ 0, 2.21~s $\rightarrow$ 0.52~s, one measurement). It needs a catalog table and pays off only when the same key is grouped or joined repeatedly, so we kept it as a demonstration and not in the main pipeline.
+
+\paragraph{Cost-based optimization.}
+For a join on key $k$ a classical size estimate is
+\begin{equation}
+|R\bowtie S|\approx\frac{|R|\cdot|S|}{\max\big(\mathrm{ndv}_R(k),\,\mathrm{ndv}_S(k)\big)},
+\end{equation}
+where $\mathrm{ndv}$ is the number of distinct values. In Spark the cost-based optimizer is off by default (\texttt{spark.sql.cbo.enabled}) and needs statistics from \texttt{ANALYZE TABLE}. We compared the plans of a three-table join (\texttt{year\_route}, \texttt{year\_carrier\_origin}, \texttt{year\_origin}) with \texttt{explain("cost")}.
+
+\begin{table}[H]
+\centering
+\caption{Join plan with CBO disabled and enabled}
+\label{tab:cbo}
+\footnotesize
+\begin{tabular}{@{}p{0.20\textwidth}p{0.36\textwidth}p{0.36\textwidth}@{}}
+\toprule
+ & \textbf{CBO disabled} & \textbf{CBO enabled} \\
+\midrule
+Statistics & File sizes only: 5.8, 1.8 and 0.45~MiB & Row counts: $3.34\times10^4$ (route), $8.56\times10^3$ (carrier-origin), $1.77\times10^3$ (origin) \\
+Join order & route $\bowtie$ carrier-origin, then origin & route $\bowtie$ origin, then carrier-origin \\
+First join estimate & 10.5~TiB & $1.59\times10^5$ rows (124.5~MiB) \\
+Final estimate & 4.5~EiB & $3.67\times10^6$ rows (4.1~GiB) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Without statistics the estimates are meaningless (an exabyte-sized result from tables of a few megabytes) and the written join order is kept. With statistics the cheaper join moves first, but the physical plan is the same in both cases (two broadcast hash joins). The enabled estimate is also not accurate: if each route row matched one row of \texttt{year\_origin}, the first join would return about $3.3\times10^4$ rows, but Spark estimates $1.59\times10^5$, almost five times more. That is what a join on origin alone would give over five years of data. We did not verify the cause; it is consistent with the year part of the key not being used. We keep CBO disabled: it did not change the join strategy, and its statistics must be recomputed whenever a month is added.
+
+\subsection{Stream Processing}
+M4 turns flight observations from Kafka into windowed KPIs in MongoDB. This section reports what we tested.
+
+\paragraph{Event time and watermark.}
+Event time is \texttt{observed\_at}, the time the producer observed the flight, not the scheduled departure and not the processing time. Spark sets the watermark to the largest event time seen minus ten minutes and updates it at the end of each micro-batch. A record that is late by less than the delay still updates its window; an older one is dropped. Because the watermark moves only between batches, it never drops records inside the batch that raised it. Our first ad hoc tests gave confusing results for this reason and because M4 was restarted during them, so we report one controlled test with three batches for the window 08:15--08:20 UTC. The on-time batch gave revision 1 with 8 flights. The batch late by one minute went into the same window (revision 2, 16 flights). The batch late by twenty minutes created and changed no window.
+
+\paragraph{Output mode.}
+We use update mode with \texttt{foreachBatch}. A window result changes while observations arrive before the watermark passes. Append mode would wait until a window is final, and complete mode would rewrite every window at every trigger; update mode writes only the windows that changed, at the cost of requiring an idempotent writer. The job writes no event dataset to HDFS; HDFS holds only the checkpoint.
+
+\paragraph{Recovery from the checkpoint.}
+We deleted the M4 pod, published 30 simulated flights while it was down and let Kubernetes restart it. The total flight count in the windows rose from 14 to 44 and the batch id from 6 to 7. The test took 178~s, including about 23~s to publish the data and the time Spark needed to start and resolve the Kafka connector. Kubernetes only recreated the pod; the correct count comes from the offsets and state in the HDFS checkpoint. The test covers recovery after a pod failure, not a failure in the middle of a batch.
+
+\paragraph{Delivery and idempotent writes.}
+We claim only recovery from the checkpoint and idempotent writes. Spark may run a batch again if a failure happens after the database write but before the batch is marked complete. The writer therefore reads the stored document and compares the logical fields, skipping an identical one (counted as \texttt{unchanged\_\allowbreak replays} in the batch log). Otherwise it replaces the document with revision$+1$, conditioned on the revision it read, and retries if another writer got there first. We did not inject a failure between the write and the commit, so this path is designed but not exercised; the counter was 0 in every batch we saw.
+
+\paragraph{A configuration error that looked like a watermark problem.}
+After the first real API call, ten \texttt{aviationstack} events were in Kafka but no window existed for them. We first suspected the watermark, but the numbers did not support it: the event time was 10:34 UTC and the watermark was near 10:00, so the events were not late. What did match was the checkpoint: the last committed batch (24) ended at offsets 53, 67 and 46, the end of the topic. The events had been published while M4 allowed only \texttt{simulated}, so the running pod read them and filtered them out; after we changed the setting, the new pod continued from the committed offsets and never saw them. We inferred this from the order of our actions and from the checkpoint, and did not read the line of code that filters the sources. Republishing the same ten messages from Kafka itself (no API request) produced the window. Changing the allowed sources after data has been consumed requires republishing or a new checkpoint.
+
+\paragraph{Schema change.}
+M4 first stored \texttt{dimensions} and \texttt{metrics} as nested objects; a later version stores flat documents (\texttt{date}, \texttt{window\_start} and \texttt{window\_end} as strings, \texttt{carrier}, \texttt{origin} and \texttt{dest} with a dot for a missing dimension, counts at the top level). We moved the checkpoint to \texttt{demo-v3} so that the query replayed the whole topic, and did not test whether the old checkpoint would have worked. Before the replay \texttt{aero\_m5} held 143 documents in the old format; after it, 921 in the new format and none in the old one, so the old documents were replaced and not left beside the new ones. The dashboard reader module states compatibility with earlier schemas, but because no old documents remained we did not exercise that path.
+
+\paragraph{State and trigger.}
+State grows with the number of windows and groups: eight grouping levels multiply the documents per flight, and the watermark bounds how long state is kept. We did not measure state size; M4 used 556--625~MiB in total. The warning \texttt{Current batch is falling behind} appeared for a batch of 49 windows that took 21.6~s against the 10~s trigger. M4 writes each document separately (a read and a write), so we suspect that pattern, but we did not profile it.
+
+\subsection{Data Storage}
+HDFS holds the raw CSV, the processed Parquet partitioned by year and month, the small analytics tables and the M4 checkpoint. MongoDB holds the tables the dashboard queries, because HDFS does not serve interactive key lookups and the dashboard never reads it. The analytics area is 68.7~MB in 346 files. On 6~December, before M4 wrote to it, \texttt{aero\_m5} was about 36~MB on disk in 23 collections: the 13 KPI and 7 box-plot collections hold 74,921 documents, the number the load check expects, plus three small control collections. M4 has since added \texttt{stream\_window\_kpi} (921 documents) to the same database.
+
+For compression we have only a bound. HDFS reported 7,110,447,104 bytes used (replication 1), of which 5,492,517,074 bytes is the raw CSV. Parquet, analytics tables and checkpoints together therefore take at most 1.62~GB, so the CSV is at least 3.3 times larger than the rest. We did not record a per-directory \texttt{du}, so the exact Parquet size is unknown.
+
+On Kubernetes each stateful component has a volume claim on the \texttt{local-path} class (DataNode 20~GiB; NameNode, Kafka and MongoDB 2~GiB each). A \texttt{local-path} volume lives on the node where its pod first ran, here the DataNode and Kafka on the server node and the NameNode and MongoDB on the agent node. The volumes survive pod restarts (Section~\ref{sec:k8slessons}) but are not shared storage, and with replication 1 there is no second copy.
+
+\subsection{Kubernetes Deployment}
+\label{sec:k8slessons}
+This subsection separates what Kubernetes did in our tests from what the application did, and records where the cluster limited us. The configuration is in Section~\ref{sec:k8s}.
+
+\paragraph{The namespace quota set the limit.}
+Quota is charged on the memory a pod \emph{requests}, not on what it uses. The six long-running pods requested 2,944~MiB of the 4,096~MiB quota, while their observed memory was at most 1,995~MiB (sum of the upper bounds in Table~\ref{tab:workloads}). M4 and the dashboard together request 1,280~MiB; the dashboard requests 256~MiB, so M4 requests about 1,024~MiB (derived) against 556--625~MiB observed. The Spark executor test was decided by this budget:
+
+\begin{table}[H]
+\centering
+\caption{Spark executors under the quota (\texttt{requests.memory}, limit 4,096~MiB)}
+\label{tab:quota}
+\footnotesize
+\begin{tabular}{@{}p{0.27\textwidth}p{0.29\textwidth}p{0.34\textwidth}@{}}
+\toprule
+\textbf{Attempt} & \textbf{Requested at the last pod} & \textbf{Outcome} \\
+\midrule
+Default overhead (executor 896~MiB), M4 and dashboard stopped & 3,328 used, 896 requested (log) & Second executor refused ($3{,}328+896>4{,}096$) \\
+Overhead 256~MiB (executor 768~MiB), M4 and dashboard running & 3,712 used, 768 requested; \texttt{limits.cpu} 8 of 8 (log) & No executor; driver \texttt{Running} for 11~min \\
+Overhead 256~MiB, M4 and dashboard stopped, \texttt{limits.cpu} 16 & $1{,}664+768+2\times768=3{,}968$ (computed) & Two executors registered; Job completed \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The memory quota (4~GiB of requests) is already close to the 4.8~GiB given to Docker, so raising it much further would likely only move the failure from admission to out-of-memory. Lowering M4's request would have freed quota without stopping it; we did not try this, and its saving depends on M4's real peak, which we sampled only with \texttt{kubectl top}.
+
+\paragraph{A quota rejection does not fail the Job.}
+In the second attempt the driver ran for 11 minutes without an executor and the executor id in the last refused request was 676, so Spark kept retrying. The message, \texttt{Forbidden! Service account may have been revoked}, points to RBAC, but the cause was at the end of the same message (\texttt{exceeded quota}). Spark reports a 403 from the API server with this generic text, so the full message has to be read before changing permissions. We did not set \texttt{activeDeadlineSeconds}; without it the Job waits instead of failing.
+
+\paragraph{Kubernetes restarts pods; the application restores state.}
+In the M4, Kafka and MongoDB deletion tests (Table~\ref{tab:fault}) Kubernetes recreated the pod, and Kafka was ready again in 32~s. The correct result afterwards came from state that lives outside the pod: the checkpoint on HDFS for M4 (14 $\rightarrow$ 44 flights), the Kafka log on its volume (offsets 41, 50, 35 before and after) and the MongoDB volume (110 $\rightarrow$ 120 flights). Each of these volumes is a single copy. The tests therefore show recovery from a pod failure, and say nothing about the loss of a volume or a node.
+
+\paragraph{Rolling updates: what the two tests show.}
+Test A switched the dashboard between two tags that point to the same image (the same image id on the node), so it exercised the rollout mechanism and not a change of content. With one replica, the default \texttt{maxUnavailable} of 25\% rounds down to 0: the events show the old ReplicaSet scaled down about 12~s after the new one was scaled up. One of 240 requests failed. The poller recorded only counts, so we cannot tell whether the failure came from the pod switch (for example the ingress still routing to the terminating pod) or from the client. Test B pointed the Deployment at a missing tag: the new pod stayed in \texttt{ErrImagePull}, the old pod kept serving (240 of 240 requests succeeded) and \texttt{rollout undo} removed the failed pod. The readiness probe and the rollout strategy are what keep a failed pod out of service. M4 uses \textit{Recreate} because one checkpoint must have one writer; the price is a gap in streaming during each update, which we did not measure.
+
+\paragraph{Images and manifests are separate sources of truth.}
+Nodes cache images by tag, and a rebuilt image under an old tag was not used. We build every change under a new tag and pull it on both nodes before the rollout. Pulling a 201~MB image took 0.7~s on the node that had it and 46.7~s on the other. The first dashboard rollout stayed in \texttt{ContainerCreating}; a missing image on one node is a possible cause, but the cluster had also just restarted, so we regard the cause as not established.
+
+Changes made with \texttt{kubectl set image} and \texttt{set env} are not recorded in the manifests. After such changes the dashboard manifest still named image 0.1.2 while the cluster ran 0.1.3, and the M4 manifest still named image 0.1.0 and checkpoint \texttt{demo-v1} while the cluster ran 0.1.1 and \texttt{demo-v3}. \texttt{kubectl apply -k} would have reverted both. A live change and the manifest edit now go together.
+
+\paragraph{Spark on the cluster.}
+In client mode the Job pod is the driver. A ServiceAccount with a namespaced Role lets it create the executor pods. Two executors registered 28~s apart, on different nodes (pod addresses 10.42.0.77 and 10.42.1.120; k3s gives each node its own pod subnet). In the timed comparison (Table~\ref{tab:exec}) the executor pods were about 27\% faster after the first run, and start-up doubled. The two modes did not have the same CPU budget: in both, the driver pod has a 2-CPU limit, and in the Kubernetes mode each of the two executors adds a 1-CPU limit. We did not measure how much CPU the driver used, so the comparison does not separate the effect of parallelism from the effect of extra CPU.
+
+\paragraph{What this cluster cannot show.}
+Both nodes are containers on one laptop (4.8~GiB, 6 CPUs), every stateful component has one replica with replication 1, and the volumes are \texttt{local-path}. The tests cover pod and process failure, rollout behaviour and resource governance. They do not cover node loss, disk loss or horizontal scaling.
+
+\subsection{System Integration}
+The end-to-end path was tested with real data. A producer Job published ten JFK departures to Kafka (offsets 52 on partition 0, 63--66 on partition 1 and 41--45 on partition 2). M4 produced a window 10:30--10:35 UTC with 10 flights (6 on time, 4 delayed 15 minutes or more, none 60 minutes or more), and the streaming page of the dashboard listed the source \texttt{aviationstack} next to \texttt{simulated}. Ten observations were present twice in the replayed topic and the window still reported 10 flights, so repeated observations of a flight inside a window are counted once.
+
+Most integration problems came from the boundaries between components (Table~\ref{tab:integration}).
+
+\begin{table}[H]
+\centering
+\caption{Integration problems and fixes}
+\label{tab:integration}
+\footnotesize
+\begin{tabular}{@{}p{0.28\textwidth}p{0.30\textwidth}p{0.30\textwidth}@{}}
+\toprule
+\textbf{Problem} & \textbf{Cause} & \textbf{Fix} \\
+\midrule
+Under-replicated blocks after Spark Jobs & Client default replication 3, one DataNode & \texttt{spark.hadoop.dfs.\allowbreak replication=1} \\
+Jobs could not write to HDFS directories & Pods run as user \texttt{spark}, directories created by root & \texttt{chown} processed, analytics and checkpoints; \texttt{raw} stays with root \\
+\texttt{k3d image import} failed (content digest not found) & Docker Desktop image store & Push to the local registry \\
+Rebuilt image not used & Nodes cache images by tag & New tag per build, pull on both nodes \\
+Kafka port reachable but producer timed out & Advertised listener not valid for the client & Separate host and internal listeners \\
+API events ignored by M4 & Allowed sources changed after offsets were committed & Republish from Kafka \\
+No streaming data on the dashboard & M4 wrote \texttt{aero\_m5\_demo}, dashboard read \texttt{aero\_m5} & M4 writes \texttt{aero\_m5} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Counts agree across the stages: the verification job, the analytics build and the Kubernetes check all report 29,328,846 flights, and the MongoDB KPI and box collections hold the 74,921 documents the load check expects. We did not compare the same KPI value across the dashboard, MongoDB and Spark output, so agreement of values is not verified.
+
+\subsection{Monitoring \& Debugging}
+The signals that helped were the ones Kubernetes and the components already provide: \texttt{kubectl describe quota} and \texttt{get events} (quota rejections, image pulls, probe failures), \texttt{logs} (M4 prints one line per written window and one summary line per batch) and the exit code of a restarted pod. We did not set up Prometheus, Grafana or alerts and did not capture the Spark UI, so monitoring was manual.
+
+\textbf{Silence is not progress.} M4 printed no batch line for hours after the last data. This is normal, because Spark runs a batch only when there is new data. To check that M4 had consumed the API events we compared the checkpoint (\texttt{offsets/N}, \texttt{commits/N}) with the end offsets of the topic. Listing the checkpoint sorted by name picked batch 9 over batch 24, so the files must be sorted as numbers.
+
+\textbf{Restarts.} After the whole cluster restarted, six pods showed the reason \texttt{Unknown} with exit code 255 and returned to \texttt{Running} on their own. None was an out-of-memory kill, which would show \texttt{OOMKilled} and exit code 137. The DataNode readiness probe failed until its port opened.
+
+\subsection{Performance Optimization}
+\label{sec:perf}
+Table~\ref{tab:perf} lists the batch measurements. Except for the redesign, each value is one run on a small test, so the figures show direction and order of magnitude, not exact speed-ups.
+
+\begin{table}[H]
+\centering
+\caption{Batch optimisations (single measurements unless noted)}
+\label{tab:perf}
+\footnotesize
+\begin{tabular}{@{}p{0.22\textwidth}p{0.20\textwidth}p{0.20\textwidth}p{0.26\textwidth}@{}}
+\toprule
+\textbf{Technique} & \textbf{Before} & \textbf{After} & \textbf{Note} \\
+\midrule
+Additive monthly tables and histograms & 1,405~s for 3 months (box plots about 1,090~s) & about 593~s for 51 months & Different data size, not a controlled comparison \\
+Partition pruning & 329 partitions scanned & 7 & Filter on one month \\
+Cache of the month being processed & 2.21~s & 1.38~s & Plus 0.12~s to fill the cache \\
+Bucketing by carrier & 2 \texttt{Exchange}, 2.21~s & 0 \texttt{Exchange}, 0.52~s & Demonstration only \\
+Broadcast join & 0.55~s (sort-merge) & 0.37~s & 21,477 rows, same result \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Running on Kubernetes did not make the batch faster: the analytics build took about 593~s in the notebook and 27 minutes as a Kubernetes Job (about 2.7 times longer; the Job duration includes pod start-up). The two runs differ in environment and resource settings, and we did not isolate the cause, so the numbers show that environment and limits matter and are not a measurement of Kubernetes itself. For streaming, the only timing we recorded is the 21.6~s batch described above; we did not measure end-to-end latency or throughput.
+
+\subsection{Scaling}
+\label{sec:scaling}
+\textbf{Executors as pods.} We ran the same read-only query (a count and a hash over all columns of the 7,001,619 rows of 2025) with \texttt{local[2]} and with two executor pods (512~MiB heap, 256~MiB overhead, 1 CPU limit each), three times each in one Job.
+
+\begin{table}[H]
+\centering
+\caption{Scan of the 2025 partition (seconds)}
+\label{tab:exec}
+\footnotesize
+\begin{tabular}{@{}p{0.26\textwidth}p{0.11\textwidth}p{0.09\textwidth}p{0.09\textwidth}p{0.09\textwidth}p{0.14\textwidth}@{}}
+\toprule
+ & \textbf{Start-up} & \textbf{Run 1} & \textbf{Run 2} & \textbf{Run 3} & \textbf{Mean of 2--3} \\
+\midrule
+\texttt{local[2]} & 12.0 & 68.4 & 47.8 & 41.4 & 44.6 \\
+Two executor pods & 24.4 & 71.7 & 34.1 & 30.6 & 32.4 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+After the first run, the executor pods were about 27\% faster (32.4~s against 44.6~s). The first run was almost the same in both modes, which is consistent with a cold read from HDFS dominating it. Start-up doubled because two pods must be created and registered. The CPU limits of the two modes differ (Section~\ref{sec:k8slessons}), each mode was measured in one Job, and both nodes share one machine's CPU. The result shows that native execution works and helps modestly; it is not evidence that the pipeline scales out. The quota limits the number of executors in practice: with the long-running pods up, not even one executor fitted (Table~\ref{tab:quota}).
+
+\textbf{Batch Jobs.} The yearly ETL Jobs took 3 min 52 s for 1,671,142 rows (first quarter of 2026), 8 min 43 s for 7,001,619 rows (2025) and 11 min for 6,729,125 rows (2022). Against the 2026 Job, 2022 has 4.0 times the rows and took 2.8 times as long, and 2025 has 4.2 times the rows and took 2.3 times as long. This is consistent with a fixed cost per Job, but row count alone does not predict the duration (2022 has fewer rows than 2025 and ran longer), and we did not repeat the runs. We have no scaling curve. The design is incremental, so a new month costs about one month of work.
+
+\textbf{Streaming.} The topic has 3 partitions, so at most 3 consumers of one group can read in parallel. This is an upper bound, not a measured gain. The limits we expect to reach first are the single DataNode, the single Kafka broker and the per-document MongoDB writes of M4.
+
+\subsection{Data Quality \& Testing}
+\label{sec:quality}
+\textbf{Batch.} The verification job reported PASS for all 51 months and 29,328,846 rows, with no invalid day and no row outside its year and month partition; the Kubernetes run of the check agreed. The analytics build counted the same 29,328,846 flights.
+
+\textbf{Streaming.} The checks that ran were the watermark test (late by one minute counted, late by twenty minutes dropped), the recovery test (30 published flights, 30 added) and the repeated observations (ten flights published twice, counted once). Events with an unsupported schema version, source or missing key are filtered before aggregation; we did not record how many were filtered.
+
+\textbf{Gaps.} We did not recompute a KPI with an independent implementation such as pandas, compare dashboard, MongoDB and Spark values for the same KPI, or run unit tests for the metric definitions. The streaming documents we inspected contain no \texttt{dep\_n} and no \texttt{sum\_dep\_delay}. The dashboard computes the departure on-time rate and mean delay from them, so these two indicators cannot be derived from the streaming windows until M4 writes them.
+
+\subsection{Security \& Governance}
+The AviationStack key is read from a local \texttt{.env} file, which the Docker ignore file keeps out of images. In the cluster it comes from a Kubernetes Secret created from that single variable and is read through \texttt{secretKeyRef}, so it is in neither an image nor a manifest. Kafka uses plaintext listeners and the MongoDB and Kafka connection strings carry no credentials, which is acceptable only for a closed development cluster.
+
+\subsection{Fault Tolerance}
+\textbf{Design.} Batch writes are idempotent: a Parquet partition is overwritten, and the analytics build resumes at the first month not yet written. Kafka retains messages so that a consumer can read them again. M4 recovers from its checkpoint, and its MongoDB writes are idempotent. HDFS and Kafka use replication 1, so these mechanisms cover process and pod failures, not the loss of a disk or node.
+
+\begin{table}[H]
+\centering
+\caption{Failure experiments on Kubernetes}
+\label{tab:fault}
+\footnotesize
+\begin{tabular}{@{}p{0.20\textwidth}p{0.45\textwidth}p{0.25\textwidth}@{}}
+\toprule
+\textbf{Failure} & \textbf{Observed} & \textbf{Not shown} \\
+\midrule
+Delete the M4 pod & 30 flights published during the outage were all processed after restart (14 $\rightarrow$ 44) in 178~s, including start-up & Failure inside a batch \\
+Delete the Kafka pod & Offsets before and after were identical (partitions 0, 1, 2: 41, 50, 35); the pod was ready again in 32~s; M4 kept running and the flight count grew 100 $\rightarrow$ 110 & Loss of the volume \\
+Delete the MongoDB pod & Flights 110 $\rightarrow$ 120 and documents 559 $\rightarrow$ 588 after recovery; M4 restart count unchanged & Recovery time (not measured) \\
+Restart of the whole cluster & Six pods showed reason \texttt{Unknown}, exit code 255, and returned to \texttt{Running}; not out-of-memory kills. HDFS later reported 0 under-replicated and 0 missing blocks & MongoDB and Kafka data were not compared before and after \\
+Rolling update (same image under two tags) & 239 successes and 1 failure of unknown cause in about 2 minutes of polling every 0.5~s & Zero downtime \\
+Update to a missing image & New pod stuck in \texttt{ErrImagePull}, old pod kept serving; after \texttt{rollout undo}, 240 of 240 requests succeeded & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+We did not test the loss of the HDFS DataNode. With replication 1 the data would be unavailable until the pod returns, and its volume holds the only copy.
+\section{Group Member Contributions}
+\label{sec:contributions}
+
+Table~\ref{tab:contributions} summarises the specific contributions of each group member. All members reviewed and approved the final version of this report.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Group Member Contributions}
+    \label{tab:contributions}
+    \small
+    \begin{tabular}{@{}p{0.05\textwidth}p{0.28\textwidth}p{0.57\textwidth}@{}}
+        \toprule
+        No. & Member & Specific contribution \\
+        \midrule
+        1 & Le Minh Kiet - 20235516 & Spark batch processing and analytics; Kubernetes deployment and system integration. \\
+        2 & Duong Hung Anh - 20235469 & Batch data ingestion into HDFS. \\
+        3 & Phan Dinh Trung - 20230093 & Implemented the serving layer (M5): MongoDB collections and loaders for the batch KPI snapshot and the streaming windows, and the Streamlit dashboard with separate historical and real-time views. \\
+        4 & {Le Tam Quang - 20230089} & Implemented Spark Structured Streaming with data from Aviation Stack API and Docker. Grouped the data by time windows and calculated flight metrics.\\
+        5 & {Bui Huu Vinh - 20235575} & Implemented AviationStack API ingestion, Kafka Producer/Consumer, JSON event normalization, Docker configuration and tested real-time message delivery.\\
+        \bottomrule
+    \end{tabular}
+\end{table}
+\end{document}

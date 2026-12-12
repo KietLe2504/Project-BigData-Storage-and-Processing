@@ -23,3 +23,7 @@ node_modules/
 # OS metadata.
 .DS_Store
 Thumbs.db
+merge-review
+apply_fixes.ps1
+implementation_detail_k8s.tex
+report.tex.*
