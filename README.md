@@ -6,6 +6,11 @@
 
 Air Traffic Exploration & Real-time Orchestration is a Big Data project for processing historical US flight data and near-real-time flight events. It combines batch and streaming pipelines following the **Lambda Architecture**.
 
+```powershell
+cd "F:\Data Storage and Processing\batch-layer"
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+.\start-aero.ps1
+```
 ## 1. Project Objectives
 
 Link Dataset : https://www.kaggle.com/datasets/anhdnghng/us-bts-2026
