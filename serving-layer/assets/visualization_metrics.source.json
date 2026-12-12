@@ -1,0 +1,11 @@
+{
+  "format_version": 1,
+  "source": "HDFS read-only Spark profiling",
+  "snapshot_id": "633c62bfc5a82bc281d510787a6f7e551bd56a7d1d4813c261696f859956bdfd",
+  "created_at": "2026-11-29T16:06:16.689258+00:00",
+  "bin_width_minutes": 5,
+  "clean_rows": 29328846,
+  "histogram_rows": 36729,
+  "validation": "Coverage, clean count, yearly arrival/departure histogram counts and ETL conservation checked against published snapshot.",
+  "sha256": "47508d49f4895aba5270c2d73d5eb79fc3c0c9a78c0602a384d9c4279a0c186d"
+}

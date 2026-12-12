@@ -1,0 +1,46 @@
+﻿apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ingest-bts
+  namespace: aero
+spec:
+  backoffLimit: 2
+  template:
+    spec:
+      restartPolicy: Never
+      nodeSelector:
+        kubernetes.io/hostname: k3d-aero-agent-0
+      containers:
+        - name: ingest
+          image: bde2020/hadoop-namenode:2.0.0-hadoop3.2.1-java8
+          command: ["bash", "-c"]
+          args:
+            - |
+              set -e
+              for f in /data/input/$FILES_GLOB; do
+                echo "$(date +%T) $f"
+                hdfs dfs -D dfs.replication=1 -put -f "$f" hdfs://namenode:9000/aero/raw/bts/
+              done
+              echo "DONE"
+              hdfs dfs -count -h hdfs://namenode:9000/aero/raw/bts
+          env:
+            - name: FILES_GLOB
+              value: "*.csv"
+            - name: HADOOP_HEAPSIZE_MAX
+              value: 256m
+          resources:
+            requests:
+              cpu: 100m
+              memory: 384Mi
+            limits:
+              cpu: "1"
+              memory: 640Mi
+          volumeMounts:
+            - name: input
+              mountPath: /data/input
+              readOnly: true
+      volumes:
+        - name: input
+          hostPath:
+            path: /data/input
+            type: Directory

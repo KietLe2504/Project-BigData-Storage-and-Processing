@@ -1,0 +1,9 @@
+{
+  "source": "https://raw.githubusercontent.com/jpatokal/openflights/master/data/airports.dat",
+  "documentation": "https://openflights.org/data.php",
+  "license": "Open Database License (ODbL); OpenFlights attribution",
+  "downloaded_at": "2026-12-01",
+  "raw_sha256": "9387cdb38df5bd664da823f8ccb69fdd9b33a1888f5b7cca09c34a3cd9ff59f9",
+  "records": 5515,
+  "usage": "IANA timezone names only; UTC conversion uses Spark/JVM timezone rules, not fixed DST offsets."
+}

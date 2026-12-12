@@ -1,0 +1,50 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: m4-streaming
+  namespace: aero
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: m4-streaming
+  template:
+    metadata:
+      labels:
+        app: m4-streaming
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: m4
+          image: k3d-aero-registry.localhost:5000/aero-m4:0.1.1
+          command: ["/opt/spark/bin/spark-submit"]
+          args:
+            - --master
+            - local[2]
+            - --driver-memory
+            - 1g
+            - --packages
+            - org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.3
+            - --conf
+            - spark.jars.ivy=/tmp/.ivy2
+            - --conf
+            - spark.hadoop.dfs.replication=1
+            - /opt/spark_jobs/m4_flight_status.py
+          env:
+            - name: M4_ALLOWED_SOURCES
+              value: simulated,aviationstack
+            - name: M4_CHECKPOINT
+              value: hdfs://namenode:9000/aero/checkpoints/m4/demo-v3
+            - name: M5_MONGO_URI
+              value: mongodb://mongo:27017
+            - name: M5_DATABASE
+              value: aero_m5
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            limits:
+              cpu: "2"
+              memory: 2Gi

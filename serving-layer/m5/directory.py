@@ -43,7 +43,7 @@ def carriers(monthly, reference=None):
                                                observed_months=("period", "nunique"))
     data = data.merge(coverage, left_on="code", right_index=True, validate="one_to_one")
     data = data.merge(reference, on="code", how="left", validate="one_to_one")
-    data["name"] = data.name.fillna("Chưa có tên trong danh mục")
+    data["name"] = data.name.fillna("Name unavailable in directory")
     return data.sort_values("code").reset_index(drop=True)
 
 
@@ -62,7 +62,7 @@ def airports(routes, reference=None):
     data = data.reset_index().merge(arrivals[["code", "delay15_rate", "avg_arr_delay_net", "otp_operated"]],
                                     on="code", how="left", validate="one_to_one")
     data = data.merge(reference, on="code", how="left", validate="one_to_one")
-    data["name"] = data.name.fillna("Chưa có tên trong danh mục")
+    data["name"] = data.name.fillna("Name unavailable in directory")
     return data.sort_values("code").reset_index(drop=True)
 
 
@@ -92,4 +92,4 @@ def airport_map(data, selected):
     return pdk.Deck(layers=[pdk.Layer("ScatterplotLayer", data=records, id="directory-airports",
         get_position="[lon, lat]", get_radius="radius", radius_units=pdk.types.String("pixels"),
         get_fill_color="color", pickable=True)], initial_view_state=view, map_style=pdk.map_styles.DARK,
-        map_provider="carto", tooltip={"text": "{code} · {name}\n{city}\nChuyến đi: {departures}\nChuyến đến: {arrivals}"})
+        map_provider="carto", tooltip={"text": "{code} · {name}\n{city}\nDepartures: {departures}\nArrivals: {arrivals}"})

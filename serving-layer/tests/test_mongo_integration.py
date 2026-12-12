@@ -106,4 +106,4 @@ def test_stream_replay_stale_and_conflict(db):
     with pytest.raises(ValueError):
         write_window(db, window(2, 120))
     assert db.stream_window_kpi.count_documents({}) == 1
-    assert db.stream_window_kpi.find_one({})["metrics"]["flights"] == 110
+    assert db.stream_window_kpi.find_one({})["flights"] == 110

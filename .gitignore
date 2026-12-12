@@ -1,0 +1,29 @@
+# Local credentials (keep templates in the repository).
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Generated caches, dependencies and local editor state.
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+.vscode/
+.venv/
+.venv-*/
+node_modules/
+
+# Runtime logs and local databases are not source code.
+*.log
+*.sqlite
+*.sqlite3
+*.sqlite3-*
+
+# OS metadata.
+.DS_Store
+Thumbs.db
+merge-review
+apply_fixes.ps1
+implementation_detail_k8s.tex
+report.tex.*

@@ -1,4 +1,4 @@
-"""Interactive historical BTS observatory backed by one pinned MongoDB snapshot."""
+"""AERO observatory: verified BTS history and source-separated streaming windows."""
 import math
 from datetime import datetime, timezone
 from functools import partial
@@ -16,20 +16,34 @@ from m5.contracts import BOX_KEYS
 from m5.metrics import summarize
 from m5.mongo import connect
 from m5.queries import active_run, query_rows
+from m5.stream_ui import render_streaming
 
 st.set_page_config(page_title="AERO · Air Traffic Observatory", page_icon="✈", layout="wide")
 st.markdown((Path(__file__).parent/"assets/dashboard.css").read_text(), unsafe_allow_html=True)
 PAGES = ["Tổng quan", "Thời gian & mùa vụ", "Hãng bay", "Sân bay xuất phát",
          "Tuyến bay", "Danh mục hãng bay & sân bay", "Phân phối delay", "Streaming", "Dữ liệu & vận hành"]
+PAGE_COPY = {
+    "Tổng quan": ("FLIGHT INTELLIGENCE", "Tổng quan hàng không", "Theo dõi nhịp bay, chất lượng vận hành và độ trễ trên một không gian phân tích."),
+    "Thời gian & mùa vụ": ("TIME & SEASONALITY", "Nhịp bay qua thời gian", "Khám phá những khung giờ, ngày và mùa có lưu lượng hoặc độ trễ nổi bật."),
+    "Hãng bay": ("AIRLINE PERFORMANCE", "Hiệu suất từng hãng bay", "So sánh quy mô, mức độ đúng giờ và chất lượng phục vụ của các hãng."),
+    "Sân bay xuất phát": ("AIRPORT INSIGHTS", "Góc nhìn từ sân bay", "Khám phá lưu lượng và hiệu suất chuyến bay tại từng sân bay xuất phát."),
+    "Tuyến bay": ("NETWORK EXPLORER", "Mạng lưới đường bay", "Khám phá kết nối giữa các sân bay qua bản đồ, luồng tuyến và chỉ số vận hành."),
+    "Danh mục hãng bay & sân bay": ("AVIATION DIRECTORY", "Tra cứu hãng & sân bay", "Tìm hãng, sân bay và các kết nối để đi sâu vào dữ liệu phù hợp."),
+    "Phân phối delay": ("DELAY ANALYTICS", "Hiểu rõ phân bố độ trễ", "Quan sát trung vị, khoảng phân bố và các nhóm chuyến có độ trễ khác biệt."),
+    "Streaming": ("REALTIME OBSERVATIONS", "Giám sát chuyến bay", "Quan sát dữ liệu AviationStack theo từng cửa sổ. Chỉ số cập nhật khi có dữ liệu mới từ nguồn."),
+    "Dữ liệu & vận hành": ("DATA WORKSPACE", "Dữ liệu & vận hành", "Kiểm tra phạm vi dữ liệu, snapshot và tình trạng các bảng đang phục vụ dashboard."),
+}
 with st.sidebar:
-    st.markdown("## ✈ AERO")
-    st.caption("AIR TRAFFIC OBSERVATORY")
-    st.markdown('<span class="source-badge">● BTS HISTORICAL</span>', unsafe_allow_html=True)
-    st.write("")
-    page = st.radio("Khám phá dữ liệu", PAGES, label_visibility="collapsed")
+    st.markdown('<div class="brand-lockup"><div class="brand-mark">✈</div><div><div class="brand-name">AERO</div>'
+                '<div class="brand-sub">AIR TRAFFIC OBSERVATORY</div></div></div>'
+                '<div class="nav-kicker">KHÔNG GIAN PHÂN TÍCH</div>', unsafe_allow_html=True)
+    page = st.radio("Khám phá dữ liệu", PAGES, label_visibility="collapsed", key="aero_navigation", width="stretch",
+                    format_func=lambda name: "Danh mục tra cứu" if name == "Danh mục hãng bay & sân bay" else name)
+    badge = 'API OBSERVATIONS' if page == 'Streaming' else 'BTS HISTORICAL'
+    st.markdown(f'<span class="source-badge">● {badge}</span>', unsafe_allow_html=True)
     st.divider()
-    st.caption("Khám phá bằng hover, zoom, bộ lọc và nút phát theo năm. Mỗi biểu đồ giữ nguyên phạm vi dữ liệu được ghi bên dưới.")
-    if st.button("↻ Làm mới dữ liệu", width="stretch"):
+    st.markdown('<div class="sidebar-note"><strong>Dữ liệu trong tầm nhìn</strong>Hover để xem chi tiết, kéo để zoom và dùng bộ lọc để khám phá từng góc nhìn.</div>', unsafe_allow_html=True)
+    if st.button("Làm mới dữ liệu", icon=":material/refresh:", width="stretch"):
         st.cache_data.clear()
         st.cache_resource.clear()
         st.rerun()
@@ -92,11 +106,12 @@ def plot(fig, height=360):
     fig.update_layout(template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)",
                       plot_bgcolor="rgba(0,0,0,0)", height=height,
                       margin=dict(l=16, r=20, t=35, b=24),
-                      font=dict(family="Arial, sans-serif", size=12, color="#c4d5e8"),
+                      font=dict(family="Inter, Segoe UI, sans-serif", size=11, color="#b8c5df"),
+                      hoverlabel=dict(bgcolor="#19233d", bordercolor="#45557c", font_size=12),
                       colorway=charts.PALETTE,
-                      modebar=dict(bgcolor="rgba(0,0,0,0)", color="#8fa9c4", activecolor="#5eead4"))
-    fig.update_xaxes(gridcolor="#22334a", zerolinecolor="#344a62")
-    fig.update_yaxes(gridcolor="#22334a", zerolinecolor="#344a62")
+                      modebar=dict(bgcolor="rgba(0,0,0,0)", color="#8fa9c4", activecolor="#a8b7ff"))
+    fig.update_xaxes(gridcolor="rgba(166,182,232,.08)", zerolinecolor="rgba(166,182,232,.15)")
+    fig.update_yaxes(gridcolor="rgba(166,182,232,.08)", zerolinecolor="rgba(166,182,232,.15)")
     st.plotly_chart(fig, use_container_width=True,
                     config={"displaylogo": False, "scrollZoom": False,
                             "toImageButtonOptions": {"format": "png", "scale": 2, "filename": "aero_chart"}})
@@ -109,7 +124,15 @@ def title(kicker, heading):
 
 def table(data, filename):
     df = data if isinstance(data, pd.DataFrame) else pd.DataFrame(data)
-    st.dataframe(df, width="stretch", hide_index=True)
+    view = df.copy()
+    config = {}
+    rate_columns = [c for c in df if c in charts.RATE_METRICS or c.endswith('_rate') or c.startswith('otp_')]
+    for field in rate_columns:
+        view[field] = pd.to_numeric(view[field], errors='coerce') * 100
+        config[field] = st.column_config.NumberColumn(charts.LABELS.get(field, field) + ' (%)', format='%.1f')
+    st.dataframe(view, width="stretch", hide_index=True, column_config=config)
+    if rate_columns:
+        st.caption('Tỷ lệ trên bảng hiển thị theo %. File CSV giữ giá trị gốc 0–1 để tái sử dụng.')
     st.download_button("↓ Tải bảng đang xem · CSV", df.to_csv(index=False).encode("utf-8-sig"),
                        file_name=filename, mime="text/csv")
 
@@ -141,28 +164,29 @@ def show_overview():
         st.info("Không có dữ liệu trong thời gian đã chọn.")
         return
     totals = summarize(data)
-    for col, label, key, style in zip(st.columns(5),
-        ["Chuyến bay sau cleaning", "Tỷ lệ đúng giờ", "Trễ từ 15 phút", "Hủy chuyến", "Delay đến trung bình"],
-        ["flights", "otp_operated", "delay15_rate", "cancel_rate", "avg_arr_delay_net"],
-        ["number", "percent", "percent", "percent", "minutes"]):
-        col.metric(label, fmt(totals.get(key), style))
+    with st.container(key="overview_kpis"):
+        for col, label, key, style in zip(st.columns(5),
+            ["Chuyến bay sau cleaning", "Tỷ lệ đúng giờ", "Trễ từ 15 phút", "Hủy chuyến", "Delay đến trung bình"],
+            ["flights", "otp_operated", "delay15_rate", "cancel_rate", "avg_arr_delay_net"],
+            ["number", "percent", "percent", "percent", "minutes"]):
+            col.metric(label, fmt(totals.get(key), style))
     st.write("")
     df = pd.DataFrame(data).sort_values(["year", "month"])
     df["period"] = pd.to_datetime(dict(year=df.year, month=df.month, day=1))
     left, right = st.columns([1.65, 1])
-    with left, st.container(border=True):
+    with left, st.container(border=True, key="aero_panel_overview_volume"):
         title("TRAFFIC PULSE", "Nhịp vận hành theo tháng")
         mode = st.radio("Kiểu biểu đồ lưu lượng", ["Diện tích", "Cột"], horizontal=True, label_visibility="collapsed")
         plot(charts.traffic(df, mode), 330)
-    with right, st.container(border=True):
+    with right, st.container(border=True, key="aero_panel_overview_mix"):
         title("ARRIVAL MIX", "Cơ cấu chuyến đến")
         plot(charts.arrival_donut(totals), 360)
         st.caption("Mẫu số: chuyến có dữ liệu giờ đến hợp lệ; không bao gồm chuyến hủy/chuyển hướng.")
     left, right = st.columns(2)
-    with left, st.container(border=True):
+    with left, st.container(border=True, key="aero_panel_overview_quality"):
         title("SERVICE QUALITY", "Đúng giờ và độ trễ")
         plot(charts.reliability(df), 340)
-    with right, st.container(border=True):
+    with right, st.container(border=True, key="aero_panel_overview_delay"):
         title("MONTHLY COMPOSITION", "Mức trễ trong từng tháng")
         plot(charts.arrival_stack(df), 340)
     with st.expander("Dữ liệu nguồn và cách tính"):
@@ -725,25 +749,7 @@ def show_boxes():
 
 
 def show_streaming(db):
-    st.caption("KPI cửa sổ streaming · refresh mỗi 10 giây · tách biệt dữ liệu BTS lịch sử")
-
-    @st.fragment(run_every="10s")
-    def panel():
-        data = list(db.stream_window_kpi.find({}, {"_id": 0}).sort("window_end", -1).limit(200))
-        if not data:
-            st.markdown('<div class="empty-state"><div class="signal">◌</div><h3>Đang chờ tín hiệu M4</h3><p>Khi aggregate streaming được kết nối, các cửa sổ mới sẽ tự cập nhật tại đây.</p></div>', unsafe_allow_html=True)
-            st.info("Chưa kết nối dữ liệu M4. Cần tích hợp contract M4_TO_M5.md để hiển thị nguồn thực tế.")
-            return
-        updated = max(row["ingested_at"] for row in data)
-        age = (datetime.now(timezone.utc)-updated).total_seconds()
-        st.metric("Độ mới bản ghi vừa nhận", f"{max(0, age):.0f} giây")
-        if age > 60:
-            st.warning("Chưa nhận cập nhật trong hơn 60 giây. Kiểm tra nhịp trigger và nguồn M4.")
-        st.write("Nguồn:", ", ".join(sorted({r["source"] for r in data})))
-        if any(r["source"] == "simulated" for r in data):
-            st.warning("Có dữ liệu mô phỏng dùng kiểm thử; không phải API live.")
-        table(pd.DataFrame(data), "aero_stream_windows.csv")
-    panel()
+    render_streaming(db, plot, fmt)
 
 
 def show_status(db):
@@ -767,9 +773,11 @@ def show_status(db):
         st.json(coverage)
 
 
-st.markdown('<div class="eyebrow">AERO / AVIATION ANALYTICS</div>', unsafe_allow_html=True)
-st.title("Air Traffic Observatory")
-st.markdown('<div class="hero-copy">Khám phá nhịp bay, độ trễ và hiệu suất hàng không Hoa Kỳ qua các góc nhìn tương tác.</div>', unsafe_allow_html=True)
+kicker, heading, description = PAGE_COPY[page]
+mode_label = "API observations" if page == "Streaming" else "BTS · Historical"
+st.markdown(f'<div class="workspace-bar"><div class="workspace-crumb"><b>AERO</b><i>/</i>Workspace<i>/</i>{escape(page if len(page) < 30 else "Danh mục tra cứu")}</div>'
+            f'<div class="workspace-tags"><span class="top-tag desktop-only">Aviation analytics</span><span class="top-tag">{mode_label}</span></div></div>'
+            f'<div class="page-hero"><div class="eyebrow">{kicker}</div><h1>{heading}</h1><p class="hero-copy">{description}</p></div>', unsafe_allow_html=True)
 st.markdown('<div class="legend-strip">'+''.join(
     f'<span><i class="legend-dot" style="background:{charts.COLORS[key]}"></i>{label}</span>'
     for key, label in [("traffic","Lưu lượng"),("ontime","Đúng giờ"),("delay","Trễ chuyến"),("cancel","Hủy / trễ nặng"),("purple","Phân phối")]
@@ -778,7 +786,6 @@ try:
     client, db = database()
     client.admin.command("ping")
     run = active_run(db)
-    st.subheader(page)
     if page == "Streaming":
         show_streaming(db)
     elif run is None:

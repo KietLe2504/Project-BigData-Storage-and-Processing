@@ -1,0 +1,8 @@
+# Python 3.12; isolated from the legacy Streamlit image and its constraints.
+fastapi==0.121.3
+pydantic==2.14.4
+uvicorn==0.38.0
+pymongo==4.10.1
+pandas==2.3.3
+pydeck==0.9.3
+plotly==6.3.1

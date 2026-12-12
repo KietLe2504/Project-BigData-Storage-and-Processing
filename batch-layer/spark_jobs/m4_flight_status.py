@@ -4,9 +4,10 @@ Spark target: 3.5.3 (spark-sql-kafka-0-10_2.12:3.5.3)
 
 Each event is expanded into the eight grouping sets for carrier, origin and
  destination. One streaming aggregation then maintains a separate full-window
- aggregate for each dimensions object. The MongoDB record shape remains the M4
- to M5 contract shape: pipeline_id, source, window_start, window_end, revision,
- dimensions and metrics.
+ aggregate for each grouping. MongoDB stores a flat record for the M5 Streaming
+ table: pipeline_id, date, window_start, window_end, revision, carrier, origin,
+ dest and the KPI fields. Missing dimensions are stored as ".". The source is
+ retained as metadata for provenance and source-specific record identity.
 
 Flight counting is distinct by flight_key within each source/window/group.
 When more than one observation for a flight occurs in that window, the latest
@@ -17,7 +18,7 @@ from __future__ import annotations
 
 import math
 import os
-from datetime import timezone
+from datetime import datetime, timezone
 from typing import Any
 
 from pyspark.sql import DataFrame, SparkSession, functions as F
@@ -30,7 +31,8 @@ from pyspark.sql.types import (
 )
 
 from m5.mongo import connect
-from m5.stream_writer import normalize, write_window
+from m5.stream_writer import write_full_aggregate
+from m5.stream_distribution import departure_distribution
 
 
 EVENT_SCHEMA = StructType(
@@ -60,8 +62,7 @@ CHECKPOINT = os.getenv(
     "hdfs://aero-namenode:9000/aero/checkpoints/m4/flight-status-v1",
 )
 
-# The values identify the grouping level for logging and validation. The M5
-# document does not need a separate scope field: its dimensions keys encode it.
+# The grouping level is derived from the dimensions and stored as scope by M5.
 GROUPING_REQUIREMENTS: dict[str, tuple[str, ...]] = {
     "all": (),
     "carrier": ("carrier",),
@@ -85,30 +86,17 @@ def utc_iso(value) -> str:
     )
 
 
-def same_aggregate(previous: dict[str, Any], candidate: dict[str, Any]) -> bool:
-    """Compare logical payload fields, excluding revision and ingest time."""
-    fields = (
-        "pipeline_id",
-        "source",
-        "window_start",
-        "window_end",
-        "dimensions",
-        "metrics",
-    )
-    return all(previous.get(field) == candidate.get(field) for field in fields)
-
-
 def write_full_window_with_revision(db, record: dict[str, Any]) -> str:
-    """Persist a full aggregate with a Mongo-backed, restart-safe revision."""
-    collection = db.stream_window_kpi
-    candidate = normalize({**record, "revision": 0})
-    previous = collection.find_one({"_id": candidate["_id"]})
+    """Shared M5 sink; keep logical IDs and existing Spark state/checkpoints."""
+    return write_full_aggregate(db, record["_identity"], distribution=record.get("departure_distribution"))
 
-    if previous is not None and same_aggregate(previous, candidate):
-        return "unchanged"
 
-    next_revision = 1 if previous is None else int(previous["revision"]) + 1
-    return write_window(db, {**record, "revision": next_revision})
+def _utc_window_parts(value) -> tuple[str, str]:
+    """Return (UTC date, UTC clock time) for a Spark window timestamp."""
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    value = value.astimezone(timezone.utc)
+    return value.strftime("%Y-%m-%d"), value.strftime("%H:%M:%S")
 
 
 def latest_by_flight(observations) -> dict[str, Any]:
@@ -129,7 +117,7 @@ def latest_by_flight(observations) -> dict[str, Any]:
 
 
 def make_record(row) -> dict[str, Any] | None:
-    """Build one full M5 record for a single window and dimension combination."""
+    """Build the flat v3 MongoDB document and its stable logical identity."""
     latest = latest_by_flight(row.observations)
     if not latest:
         return None
@@ -156,6 +144,7 @@ def make_record(row) -> dict[str, Any] | None:
 
     metrics = {
         "flights": int(len(latest)),
+        "dep_n": len(departure_delays),
         "cancelled": int(cancelled),
         "diverted": int(diverted),
         # Thresholds are cumulative: a 60+ minute delay contributes to both
@@ -163,22 +152,18 @@ def make_record(row) -> dict[str, Any] | None:
         "on_time": int(sum(delay < 15 for delay in departure_delays)),
         "delayed15": int(sum(delay >= 15 for delay in departure_delays)),
         "delayed60": int(sum(delay >= 60 for delay in departure_delays)),
-        # Sum positive delay minutes only; early departures count as on-time but
-        # do not subtract minutes from the delay total.
-        "sum_dep_delay": float(sum(max(delay, 0.0) for delay in departure_delays)),
     }
 
     dimensions: dict[str, str] = {}
     for key in ("carrier", "origin", "dest"):
         value = getattr(row, key)
         if value is not None:
-            normalized = str(value).strip()
-            if normalized:
-                dimensions[key] = normalized
+            normalized_value = str(value).strip()
+            if normalized_value:
+                dimensions[key] = normalized_value
 
     # The grouping expansion ensures only the dimensions selected by this
-    # grouping level are non-null. This is also the logical dimension identity
-    # used by m5.stream_writer.normalize().
+    # grouping level are non-null. Validate the logical grouping before flattening.
     expected = set(GROUPING_REQUIREMENTS[row.scope])
     if set(dimensions) != expected:
         raise ValueError(
@@ -186,16 +171,43 @@ def make_record(row) -> dict[str, Any] | None:
             f"expected={sorted(expected)}, actual={sorted(dimensions)}"
         )
 
-    return {
+    window_start_iso = utc_iso(row.window.start)
+    window_end_iso = utc_iso(row.window.end)
+    date, window_start_time = _utc_window_parts(row.window.start)
+    _, window_end_time = _utc_window_parts(row.window.end)
+
+    # Keep the previous logical identity convention so source-specific records
+    # and the full window remain distinct even though the displayed schema has
+    # separate date/time columns and omits source from the visible table.
+    identity = {
         "pipeline_id": PIPELINE_ID,
         "source": row.source,
-        "window_start": utc_iso(row.window.start),
-        "window_end": utc_iso(row.window.end),
-        # Set by write_full_window_with_revision using durable MongoDB state.
+        "window_start": window_start_iso,
+        "window_end": window_end_iso,
         "revision": 0,
         "dimensions": dimensions,
         "metrics": metrics,
     }
+
+    # The web table can select these fields in this exact order. Missing
+    # dimensions are represented by a literal period, not null or JSON text.
+    document = {
+        "pipeline_id": PIPELINE_ID,
+        "source": row.source,  # metadata; omit from the visible 15-column table
+        "date": date,
+        "window_start": window_start_time,
+        "window_end": window_end_time,
+        "revision": 0,  # replaced with the durable MongoDB revision on write
+        "carrier": dimensions.get("carrier", "."),
+        "origin": dimensions.get("origin", "."),
+        "dest": dimensions.get("dest", "."),
+        **metrics,
+        # Metadata used by the M5 dashboard to show the latest ingestion/update time.
+        "ingested_at": datetime.now(timezone.utc),
+    }
+
+    return {"_identity": identity, "document": document,
+            "departure_distribution": departure_distribution(departure_delays)}
 
 
 def write_batch(batch_df: DataFrame, batch_id: int) -> None:
@@ -222,10 +234,12 @@ def write_batch(batch_df: DataFrame, batch_id: int) -> None:
             print(
                 "M4_WINDOW",
                 f"scope={row.scope}",
-                f"source={record['source']}",
-                f"window_start={record['window_start']}",
-                f"window_end={record['window_end']}",
-                f"dimensions={record['dimensions']}",
+                f"date={record['document']['date']}",
+                f"window_start={record['document']['window_start']}",
+                f"window_end={record['document']['window_end']}",
+                f"carrier={record['document']['carrier']}",
+                f"origin={record['document']['origin']}",
+                f"dest={record['document']['dest']}",
                 f"result={result}",
             )
     finally:
@@ -399,7 +413,35 @@ def main() -> None:
         f"checkpoint={CHECKPOINT}",
         f"grouping_sets={len(GROUPING_REQUIREMENTS)}",
     )
-    query.awaitTermination()
+    health_file = os.getenv("M4_HEALTH_FILE")
+    if not health_file:
+        query.awaitTermination()
+    else:
+        # A fresh query heartbeat lets the resident producer wait for a live consumer.
+        from pathlib import Path
+        from producer_runtime import save_json
+        health_fs = spark._jvm.org.apache.hadoop.fs.FileSystem.get(
+            spark._jvm.java.net.URI(CHECKPOINT), spark._jsc.hadoopConfiguration())
+        initial_offsets = spark._jvm.org.apache.hadoop.fs.Path(CHECKPOINT.rstrip('/') + '/sources/0/0')
+        try:
+            while query.isActive:
+                save_json(Path(health_file), {
+                    "updated_at": datetime.now(timezone.utc).isoformat(),
+                    "pipeline_id": PIPELINE_ID,
+                    "active": True,
+                    "ready": query.lastProgress is not None or health_fs.exists(initial_offsets),
+                    "query_id": str(query.id),
+                    "run_id": str(query.runId),
+                })
+                query.awaitTermination(10)
+            failure = query.exception()
+            if failure:
+                raise RuntimeError("M4 streaming query terminated with an error")
+        finally:
+            save_json(Path(health_file), {
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+                "pipeline_id": PIPELINE_ID, "active": False,
+            })
 
 
 if __name__ == "__main__":

@@ -1,0 +1,61 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: spark-bench-k8s
+  namespace: aero
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      serviceAccountName: spark-driver
+      restartPolicy: Never
+      enableServiceLinks: false
+      containers:
+        - name: driver
+          image: k3d-aero-registry.localhost:5000/aero-spark:0.1.3
+          env:
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            - name: PYSPARK_PYTHON
+              value: python3
+          command: ["bash", "-c"]
+          args:
+            - |
+              cat > /tmp/bench.py <<'PY'
+              import time
+              from pyspark.sql import SparkSession
+              t0 = time.time()
+              s = SparkSession.builder.appName("bench").getOrCreate()
+              s.sparkContext.parallelize(range(4), 4).count()
+              print("STARTUP_SECONDS", round(time.time() - t0, 1), "EXECUTORS", s.sparkContext.defaultParallelism)
+              df = s.read.parquet("hdfs://namenode:9000/aero/processed/year=2025")
+              for i in range(3):
+                  t = time.time()
+                  r = df.selectExpr("count(*) as n", "sum(hash(*)) as h").collect()[0]
+                  print("RUN", i + 1, "ROWS", r["n"], "SECONDS", round(time.time() - t, 1))
+              s.stop()
+              PY
+              /opt/spark/bin/spark-submit --master k8s://https://kubernetes.default.svc:443 \
+                --deploy-mode client \
+                --conf spark.kubernetes.namespace=aero \
+                --conf spark.kubernetes.container.image=k3d-aero-registry.localhost:5000/aero-spark:0.1.3 \
+                --conf spark.kubernetes.driver.pod.name=$HOSTNAME \
+                --conf spark.driver.host=$POD_IP \
+                --conf spark.driver.bindAddress=0.0.0.0 \
+                --conf spark.driver.memory=512m \
+                --conf spark.executor.instances=2 \
+                --conf spark.executor.memory=512m \
+                --conf spark.executor.memoryOverhead=256m \
+                --conf spark.executor.cores=1 \
+                --conf spark.kubernetes.executor.request.cores=500m \
+                --conf spark.kubernetes.executor.limit.cores=1 \
+                --conf spark.scheduler.minRegisteredResourcesRatio=1.0 \
+                --conf spark.scheduler.maxRegisteredResourcesWaitingTime=180s \
+                --conf spark.hadoop.dfs.replication=1 \
+                --conf spark.jars.ivy=/tmp/.ivy2 \
+                /tmp/bench.py
+          resources:
+            requests: { cpu: 200m, memory: 768Mi }
+            limits:   { cpu: "2",  memory: 1Gi }

@@ -1,0 +1,29 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: verify-partition
+  namespace: aero
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: verify
+          image: k3d-aero-registry.localhost:5000/aero-spark:0.1.1
+          command: ["/opt/spark/bin/spark-submit"]
+          args:
+            - --master
+            - local[2]
+            - --driver-memory
+            - 1200m
+            - --conf
+            - spark.hadoop.fs.defaultFS=hdfs://namenode:9000
+            - /opt/spark_jobs/08_verify_partition.py
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1536Mi
+            limits:
+              cpu: "2"
+              memory: 2Gi

@@ -1,0 +1,40 @@
+# Merge with compose.yml. The existing aero-serving project owns MongoDB/volume.
+services:
+  api:
+    image: aero-api:1.0.0
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    environment:
+      M5_MONGO_URI: mongodb://mongo:27017
+      M5_DATABASE: ${M5_DATABASE:-aero_m5}
+      M5_INGESTION_STATUS_PATH: /app/m3-state/producer_status.json
+    volumes:
+      - ../streaming-layer/state:/app/m3-state:ro
+    ports:
+      - "127.0.0.1:${M5_API_PORT:-8000}:8000"
+    depends_on:
+      mongo:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/ready',timeout=5)"]
+      interval: 10s
+      timeout: 6s
+      retries: 12
+      start_period: 10s
+  web:
+    image: aero-web:1.0.0
+    build:
+      context: ./web
+    ports:
+      - "127.0.0.1:${M5_WEB_PORT:-3000}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12

@@ -1,0 +1,80 @@
+I. HISTORICAL DATA — BTS (50 hạng mục)
+1. Overview & Seasonality – Tổng quan và mùa vụ
+- H01. Tổng số chuyến bay, OTP, tỷ lệ hủy, trễ và chuyển hướng — KPI Cards + Sparklines.
+- H02. Biến động lưu lượng và hiệu suất theo tháng — Area Chart / Small Multiples.
+- H03. So sánh hiệu suất giữa các năm cùng kỳ — Dumbbell Chart / Slope Chart.
+- H04. Tính mùa vụ trong 12 tháng — Year × Month Heatmap.
+- H05. Lưu lượng, tỷ lệ trễ và hủy theo ngày — Calendar Heatmap.
+- H06. Lưu lượng và hiệu suất theo 24 giờ khởi hành — Radial Chart / Area Chart.
+- H07. Hiệu suất chuyến bay theo thứ trong tuần — Dot Plot / Lollipop Chart.
+- H08. Ảnh hưởng của ngày lễ và các ngày bất thường — Diverging Lollipop Chart / Anomaly Strip.
+2. Airlines – Hãng hàng không
+- H09. Thị phần chuyến bay của từng hãng — Treemap.
+- H10. Biến động thứ hạng hãng bay theo thời gian — Bump Chart.
+- H11. So sánh độ tin cậy và hiệu suất đa chiều — Parallel Coordinates.
+- H12. Tương quan giữa lưu lượng, delay và cancellation — Bubble Chart.
+- H13. Phân phối độ trễ của từng hãng — Box Plot.
+- H14. Các phân vị độ trễ P90, P95, P99 — Quantile Dot / Range Plot.
+- H15. Biến động thị phần hãng bay theo thời gian — ThemeRiver / Stacked Area Chart.
+- H16. Thay đổi OTP và tỷ lệ hủy so với cùng kỳ — Diverging Lollipop / Dumbbell Chart.
+3. Airports & Geography – Sân bay và địa lý
+- H17. Phân bố lưu lượng và hiệu suất sân bay theo bang — Choropleth Map + Proportional Symbol Map.
+- H18. Tương quan giữa lưu lượng, độ trễ, số tuyến và tỷ lệ hủy của sân bay — Bubble Quadrant Chart.
+- H19. Biến động lưu lượng và hiệu suất sân bay theo tháng — Airport × Month Heatmap.
+- H20. Phân cấp lưu lượng Bang → Sân bay → Hãng bay — Sunburst Chart.
+- H21. So sánh lượng chuyến khởi hành và đến tại sân bay — Butterfly Chart.
+- H22. Thị phần và mức độ tập trung hãng bay tại từng sân bay (HHI) — Treemap / 100% Stacked Bar / Dot Plot.
+- H23. Thông tin chi tiết sân bay và các sân bay kết nối — Interactive Map + Detail Drawer + Lollipop Chart.
+- H24. Lưu lượng và hiệu suất chuyến bay theo sân bay đến — Dot Plot / Geographic Map.
+4. Routes & Network – Tuyến bay và mạng lưới
+- H25. Mạng lưới tuyến bay và lưu lượng giữa các sân bay — Geographic Arc Map.
+- H26. Luồng Sân bay đi → Hãng bay → Sân bay đến — Sankey Diagram.
+- H27. Lưu lượng và OTP giữa từng cặp sân bay — Origin–Destination Matrix Heatmap.
+- H28. Mức độ quan trọng của sân bay theo Degree Centrality và PageRank — Network Graph.
+- H29. Độ trễ tuyến bay so với mức trung bình tại sân bay đi — Diverging Lollipop / Bubble Chart.
+- H30. Thị phần và mức độ cạnh tranh của các hãng trên từng tuyến — Treemap.
+5. Delays & Disruptions – Độ trễ, hủy và chuyển hướng
+- H31. Phân phối độ trễ khởi hành và độ trễ đến — Histogram / Violin Plot.
+- H32. Biến động phân phối độ trễ theo tháng — Box Plot / Quantile Ribbon Chart.
+- H33. Tỷ lệ chuyến đúng giờ, trễ 15–59 phút và trễ từ 60 phút; độ phủ dữ liệu delay — 100% Segmented Bar.
+- H34. Phân bổ số phút trễ theo 5 nhóm nguyên nhân, hãng bay và sân bay — Sankey Diagram / Treemap.
+- H35. Phân bố nguyên nhân hủy chuyến — Treemap / 100% Stacked Bar.
+- H36. Khả năng bù trễ, tỷ lệ hủy và tỷ lệ chuyển hướng — Diverging Dot Plot / Dumbbell Chart.
+6. Advanced Flight Analytics – Phân tích chuyến bay nâng cao
+- H37. Lưu lượng và độ trễ theo Thứ × Giờ hoặc Sân bay × Giờ — 2D Heatmap.
+- H38. Tương quan giữa khoảng cách tuyến bay và độ trễ — Hexbin Chart / Scatter Plot.
+- H39. So sánh thời gian khởi hành và đến theo lịch với thực tế — Dumbbell Chart / Distribution Plot.
+- H40. Tần suất hoạt động theo số đăng ký máy bay (Tail Number) — Treemap / Ranked Dot Plot.
+- H41. Sự lan truyền độ trễ giữa các chuyến liên tiếp của cùng máy bay — Transition Heatmap.
+- H42. Thông tin chi tiết từng chuyến theo Flight Number — Interactive Data Table + Mini Timeline.
+- H43. Phân bố hoạt động hàng không theo bang, thành phố và mã định danh sân bay — Choropleth Map + Detail Drawer.
+
+
+II. STREAMING DATA — AviationStack (32 hạng mục)
+1. Streaming Overview – Tổng quan dữ liệu quan sát
+- S01. Tổng chuyến bay quan sát, OTP khởi hành, độ phủ delay, hủy và chuyển hướng — KPI Cards.
+- S02. Phân bố mức độ trễ khởi hành — 100% Segmented Bar.
+- S03. Lưu lượng và hiệu suất theo từng cửa sổ quan sát — Lollipop Timeline / Stepped Dot Plot.
+- S04. Độ phủ dữ liệu quan sát theo ngày và giờ UTC — Observation Calendar Heatmap.
+- S05. Lưu lượng trung bình, nhỏ nhất và lớn nhất theo cửa sổ quan sát — Min–Max Range Plot + Mean Dot.
+- S06. Phân phối độ trễ khởi hành — Histogram / Violin Plot.
+- S07. Độ phủ dữ liệu delay và tỷ lệ khởi hành đúng giờ — Bullet Chart.
+- S08. Nguồn dữ liệu, thời điểm cập nhật và độ mới của dữ liệu — Status Strip.
+2. Streaming Airports – Sân bay đi và đến
+- S09. Phân bố lưu lượng và mức độ trễ tại các sân bay — Proportional Symbol Map.
+- S10. Tỷ trọng chuyến bay quan sát của từng sân bay — Treemap.
+- S11. Tương quan giữa lưu lượng, độ trễ và tỷ lệ hủy tại sân bay — Bubble Chart.
+- S12. Phân phối độ trễ khởi hành theo sân bay — Box Plot / Violin Plot.
+- S13. Phân cấp Bang → Sân bay → Hãng bay — Sunburst Chart.
+- S14. Phân bố mức độ trễ theo từng sân bay — Airport × Delay Severity Heatmap.
+- S15. Biến động hoạt động sân bay theo từng cửa sổ quan sát — Sparse Heatmap.
+3. Streaming Airlines – Hãng hàng không
+- S16. Tỷ trọng chuyến bay quan sát của từng hãng — Treemap.
+- S17. Phân phối độ trễ khởi hành của từng hãng — Box Plot / Violin Plot / Histogram.
+- S18. So sánh OTP, độ phủ delay, tỷ lệ trễ nghiêm trọng và tỷ lệ hủy — Parallel Coordinates / Dot Matrix.
+- S19. Biến động lưu lượng từng hãng theo cửa sổ quan sát — Grouped Dot Plot / ThemeRiver (khi dữ liệu liên tục).
+4. Streaming Routes & Network – Tuyến bay và mạng lưới
+- S20. Mạng lưới các tuyến bay được quan sát — Geographic Arc Map.
+- S21. Luồng Sân bay đi → Hãng bay → Sân bay đến — Sankey Diagram.
+- S22. Lưu lượng giữa các cặp sân bay và thị phần hãng trên tuyến — OD Matrix Heatmap / Chord Diagram.
+- S23. Tương quan lưu lượng, độ trễ, độ phủ dữ liệu, tỷ lệ hủy và chuyển hướng của tuyến — Bubble Chart / Ranked Dot Plot.
